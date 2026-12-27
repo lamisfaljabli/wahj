@@ -372,14 +372,20 @@ struct DashboardHeader: View {
 // Replaces the constellation card until the first real habit exists (2026-12-26). Najima and
 // her orbit sit directly on Home's own StarryBackground (already drawn behind this whole page),
 // not a separate card — the Little Dipper is already assigned automatically; this only invites
-// the first habit, never a star decision. Reuses OrbitRings and AnimatedStar exactly as used
-// elsewhere (My Sky, Missed Habit), no new assets.
+// the first habit, never a star decision.
+//
+// The orbit is a single, self-contained ring drawn directly here (2026-12-27, her correction) —
+// NOT the shared OrbitRings component, which draws its own circle/ellipse at fixed large absolute
+// sizes (~342pt) regardless of any outer .frame() applied to it. At this screen's compact scale
+// that overflowed into StarryBackground's own decorative circles, reading as competing/overlapping
+// lines instead of one calm orbit. OrbitRings itself is untouched and still used as-is everywhere
+// else (My Sky, Missed Habit).
 struct FirstHabitPrompt: View {
     var onAddHabit: () -> Void
 
     var body: some View {
         VStack(spacing: 14) {
-            orbit
+            najima
             text
             button
         }
@@ -387,43 +393,28 @@ struct FirstHabitPrompt: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var orbit: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-            let angle = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 26) / 26 * 360
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
-                                         center: .center, startRadius: 0, endRadius: 95))
-                    .frame(width: 190, height: 190)
+    // No orbit (2026-12-27, her final direction): Najima floats alone with her soft gold
+    // glow, nothing riding around her — calmer, nothing to compete with the text/button below.
+    private var najima: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
+                                     center: .center, startRadius: 0, endRadius: 95))
+                .frame(width: 190, height: 190)
 
-                OrbitRings(rotation: angle)
-                    .frame(width: 165, height: 165)
-                    .opacity(0.5)
-
-                // A single spark riding the same ring, in sync with its rotation — the first
-                // light about to begin its path, not an idle decoration.
-                Circle()
-                    .fill(AppTheme.gold)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: AppTheme.gold.opacity(0.9), radius: 4)
-                    .offset(x: 78)
-                    .rotationEffect(.degrees(angle - 12))
-
-                AnimatedStar(imageName: "starWink", size: 112)
-            }
+            AnimatedStar(imageName: "starWink", size: 112)
         }
         .accessibilityHidden(true)
     }
 
     private var text: some View {
         VStack(spacing: 5) {
-            Text("سماؤك لسا فاضية")
+            Text("نور سماءك بأول نجمة")
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(AppTheme.text)
             Text(byGender(
-                male: String(localized: "أضف أول عادة ويضيء أول نجم بالدب الأصغر"),
-                female: String(localized: "أضيفي أول عادة ويضيء أول نجم بالدب الأصغر")
+                male: String(localized: "أضف أول عادة تنور فيها سماءك."),
+                female: String(localized: "أضيفي أول عادة تنورين فيها سماءك.")
             ))
                 .font(.system(size: 14))
                 .foregroundStyle(AppTheme.textSecondary)

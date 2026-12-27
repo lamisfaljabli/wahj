@@ -209,45 +209,29 @@ struct FirstRunProposedIntegratedReference: View {
         }
     }
 
-    // الحلقة نفسها (OrbitRings) بدون تعديل — إضافة واحدة فقط: شرارة ذهبية صغيرة تدور
-    // بنفس زاوية الحلقة بالضبط، كأول نور يسافر على المدار قبل ما تختار عادتك الأولى؛
-    // تربط المدار بلحظة البداية بدل ما يبان زخرفة عامة فاضية (2026-12-26، تنقيحها).
+    // لا مدار (2026-12-27، توجيهها الأخير): نُجيمة تطفو وحدها مع توهجها الذهبي الهادئ،
+    // بدون شي يدور حولها — أهدأ، ولا شي ينافس النص والزر تحتها.
     private var najimaOrbit: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-            let angle = context.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 26) / 26 * 360
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
-                                         center: .center, startRadius: 0, endRadius: 95))
-                    .frame(width: 190, height: 190)
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
+                                     center: .center, startRadius: 0, endRadius: 95))
+                .frame(width: 190, height: 190)
 
-                OrbitRings(rotation: angle)
-                    .frame(width: 165, height: 165)
-                    .opacity(0.5)
-
-                Circle()
-                    .fill(AppTheme.gold)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: AppTheme.gold.opacity(0.9), radius: 4)
-                    .offset(x: 78)
-                    .rotationEffect(.degrees(angle - 12))
-                    .accessibilityHidden(true)
-
-                AnimatedStar(imageName: "starWink", size: 112)
-            }
+            AnimatedStar(imageName: "starWink", size: 112)
         }
         .accessibilityHidden(true)
     }
 
     private var najimaText: some View {
         VStack(spacing: 5) {
-            Text("سماؤك لسا فاضية")
+            Text("نور سماءك بأول نجمة")
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(AppTheme.text)
-            // عربية خليجية طبيعية، مختصرة: لا ادّعاء باختيار نجمة (الدب الأصغر معيّن
-            // تلقائيًا للجميع) ولا صياغة "خلّي...يبدأ" الأطول (2026-12-26، مراجعة الصياغة).
-            Text("ضيفي أول عادة ويضيء أول نجم بالدب الأصغر")
+            Text(byGender(
+                male: String(localized: "أضف أول عادة تنور فيها سماءك."),
+                female: String(localized: "أضيفي أول عادة تنورين فيها سماءك.")
+            ))
                 .font(.system(size: 14))
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -261,7 +245,7 @@ struct FirstRunProposedIntegratedReference: View {
     private var startButton: some View {
         Button {
         } label: {
-            Text("أضيفي أول عادة")
+            Text(byGender(male: String(localized: "أضف أول عادة"), female: String(localized: "أضيفي أول عادة")))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(AppTheme.background)
                 .frame(maxWidth: .infinity)
