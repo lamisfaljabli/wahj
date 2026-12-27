@@ -69,14 +69,21 @@ struct InviteLinkTests {
         #expect((icon?.size.width ?? 0) * (icon?.scale ?? 0) >= 512)
     }
 
-    // The message has the code and the instructions, then the https link.
-    @Test func messageHasCodeInstructionsAndLink() {
+    // 2026-12-24 (her direction): one short, natural invitation line, nothing else — no
+    // constellation name, no habit title, no code, no instructions. The link still follows it.
+    @Test func messageIsOneShortLineThenTheLink() {
         let invite = InviteSummary(code: code, journeyId: "J", inviterUid: "U", inviterName: "Lamis",
                                    habitTitle: "Water", habitIcon: "drop", habitDays: Array(0...6),
                                    constellationIndex: 0, expiresAt: .now.addingTimeInterval(3600), revoked: false)
         let item = InviteItem(invite: invite)
         #expect(item.url == InviteCode.webLink(for: code))
-        #expect(item.text.contains(InviteCode.formatted(code)))
-        #expect(item.text.contains("Water"))
+        #expect(!item.text.isEmpty)
+        #expect(!item.text.contains(InviteCode.formatted(code)))
+        #expect(!item.text.contains("Water"))
+        #expect(!item.text.contains("\n"), "one short sentence only, not a multi-line explanation")
+
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        let sent = item.activityViewController(sheet, itemForActivityType: nil) as? String
+        #expect(sent == "\(item.text)\n\n\(InviteCode.webLink(for: code).absoluteString)")
     }
 }

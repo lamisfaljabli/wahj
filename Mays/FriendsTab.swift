@@ -154,17 +154,11 @@ final class InviteItem: NSObject, UIActivityItemSource {
         self.url = url
     }
 
+    // One short, natural invitation line, then the link — no constellation name, no habit
+    // description, no instructions about opening the app or pasting a code (2026-12-24, her
+    // direction: the old message read like a manual, not like a person inviting a friend).
     convenience init(invite: InviteSummary) {
-        let star = StarProgress.names[min(max(invite.constellationIndex, 0), StarProgress.names.count - 1)]
-        // The code and how to use it first (works even if the link doesn't open Wahj),
-        // then the link (https: tappable in WhatsApp, opens Wahj directly).
-        let text = String(localized: """
-        تعال نكمل نجمة \(star) سوا في وهج
-        عادتنا: \(invite.habitTitle)
-
-        رمز الدعوة: \(InviteCode.formatted(invite.code))
-        اضغط الرابط تحت، أو افتح وهج ← الأصدقاء ← عندك رمز دعوة؟ والصق الرمز.
-        """)
+        let text = String(localized: "وش رايك نسوي هالعادة مع بعض؟")
         self.init(text: text, url: InviteCode.webLink(for: invite.code))
     }
 
@@ -175,7 +169,7 @@ final class InviteItem: NSObject, UIActivityItemSource {
     // اللي ينرسل فعليا
     func activityViewController(_ vc: UIActivityViewController,
                                 itemForActivityType type: UIActivity.ActivityType?) -> Any? {
-        "\(text)\n\(url.absoluteString)"
+        "\(text)\n\n\(url.absoluteString)"
     }
 
     // العنوان والصورة فوق النافذة
