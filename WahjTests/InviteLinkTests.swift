@@ -35,7 +35,6 @@ struct InviteLinkTests {
     @Test func existingAppLinksStillWork() {
         #expect(InviteCode.from(url: InviteCode.appLink(for: code)) == code)
         #expect(InviteCode.from(url: URL(string: "https://wahj-app.netlify.app/i/\(code)")!) == code)
-        #expect(InviteCode.from(url: URL(string: "https://xtvkyx.github.io/i/\(code)")!) == code)
         #expect(InviteCode.from(url: URL(string: "https://wahj-ad44b.web.app/i/\(code)")!) == code)
     }
 

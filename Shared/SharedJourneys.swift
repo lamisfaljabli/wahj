@@ -60,8 +60,6 @@ enum InviteCode {
     static let webHost = "wahj.link"
     // The invite page before (Netlify, netlify/site); links shared from earlier builds.
     static let netlifyWebHost = "wahj-app.netlify.app"
-    // The invite page before that (GitHub Pages, invite-site/); links shared from earlier builds.
-    static let previousWebHost = "xtvkyx.github.io"
 
     static func make() -> String {
         var bytes = [UInt8](repeating: 0, count: length)
@@ -93,14 +91,14 @@ enum InviteCode {
     static func webLink(for code: String) -> URL { URL(string: "https://\(webHost)/i/\(code)")! }
 
     // https://<webHost>/i/CODE, wahj://invite/CODE (invites sent before), or an older
-    // https://wahj-app.netlify.app/i/CODE, https://xtvkyx.github.io/i/CODE or
+    // https://wahj-app.netlify.app/i/CODE, or
     // https://wahj-ad44b.web.app/i/CODE link
     static func from(url: URL) -> String? {
         let parts = url.pathComponents.filter { $0 != "/" }
         if url.scheme == "wahj", url.host == "invite" {
             return parts.first.flatMap(normalize)
         }
-        let webHosts = [webHost, netlifyWebHost, previousWebHost, legacyWebHost, "wahj-ad44b.firebaseapp.com"]
+        let webHosts = [webHost, netlifyWebHost, legacyWebHost, "wahj-ad44b.firebaseapp.com"]
         if url.scheme == "https", let host = url.host, webHosts.contains(host),
            parts.count == 2, parts[0] == "i" {
             return normalize(parts[1])

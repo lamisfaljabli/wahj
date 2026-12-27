@@ -73,7 +73,7 @@ The allowed client IDs must be checked against an explicit `APPLE_CLIENT_IDS` al
 ### Invite site (Phase 2, closed 2026-12-10)
 
 - `netlify/site/` is the invite site on `wahj-app.netlify.app`: `/i/CODE` invite page with a fallback for people without Wahj, and `/.well-known/apple-app-site-association` for Universal Links (main and `.dev` app). `netlify.toml` configures it alongside the revocation function.
-- The app shares `https://wahj-app.netlify.app/i/CODE` (`InviteCode.webHost`) and still accepts the old GitHub Pages links. Keep `invite-site/` (GitHub Pages, `xtvkyx.github.io`) unchanged so links shared from earlier builds keep working.
+- The app shares `https://wahj-app.netlify.app/i/CODE` (`InviteCode.webHost`) and still accepts the old GitHub Pages links. `invite-site/` holds the retired GitHub Pages invite files; that old host is no longer published and is no longer accepted by the app. Current invites use `wahj.link`.
 - The privacy policy draft is `netlify/drafts/privacy.html`. It isn't published until Lamis approves its text.
 - Same rules as the function: deploy only with the Netlify CLI and Lamis's approval; record the previous deploy ID for rollback.
 
