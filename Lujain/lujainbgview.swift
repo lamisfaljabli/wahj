@@ -10,6 +10,9 @@ struct HomeView: View {
 
     @State private var selectedDayID: String
     @State private var isShowingStars = false
+    // Empty-state CTA (2026-12-26): opens Add Habit directly, no star logic involved —
+    // the Little Dipper is already automatically assigned from onboarding.
+    @State private var isShowingAddHabit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Completed habits go below the unfinished ones (Lamis/HomeHabitOrder.swift).
@@ -98,6 +101,10 @@ struct HomeView: View {
 
     private var isTodaySelected: Bool { selectedDayID == DayKey.key(for: store.today) }
 
+    // Never added a single real habit yet, on any day — reused by both the empty-state
+    // card swap and dayNote(for:) below, so the two stay in agreement by construction.
+    private var hasRealHabits: Bool { !store.habits.filter { !$0.isDemoData }.isEmpty }
+
     // The chosen constellation (from «اختار نجمتك»).
     private var constellationIndex: Int {
         min(max(selectedStar, 0), HabitProgress.constellationCount - 1)
@@ -163,6 +170,11 @@ struct HomeView: View {
                 // «سمائي»: نفس تجربة تبويب «نجمتي» مع زر رجوع
                 MySkyView(selectedTab: $selectedTab, showsBackButton: true)
             }
+            // Add Habit opens as a bottom sheet, the same everywhere (Lamis/LamisView.swift,
+            // Wahj/StarSelectionView.swift) — no new presentation style introduced here.
+            .sheet(isPresented: $isShowingAddHabit) {
+                AddHabitView()
+            }
         }
         .environment(\.layoutDirection, appLayoutDirection)
         // If the app stays open past midnight, move the selection to the new day.
@@ -193,17 +205,24 @@ struct HomeView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Button {
-                        isShowingStars = true
-                    } label: {
-                        HomeConstellationCard(
-                            index: constellationIndex,
-                            points: store.constellationPoints(constellationIndex),
-                            nextUnlocked: !store.constellations.openIndices.isEmpty
-                        )
-                        .contentShape(Rectangle())
+                    // Before any real habit exists, there's nothing to show progress on yet
+                    // (the Little Dipper is already assigned automatically — this just hasn't
+                    // started). Everything below (week strip, habits section) is unchanged.
+                    if hasRealHabits {
+                        Button {
+                            isShowingStars = true
+                        } label: {
+                            HomeConstellationCard(
+                                index: constellationIndex,
+                                points: store.constellationPoints(constellationIndex),
+                                nextUnlocked: !store.constellations.openIndices.isEmpty
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        FirstHabitPrompt { isShowingAddHabit = true }
                     }
-                    .buttonStyle(.plain)
 
                     WeekDaysView(days: days, selectedDayID: $selectedDayID)
                         .environment(\.layoutDirection, appLayoutDirection)
@@ -242,9 +261,10 @@ struct HomeView: View {
 
     private func dayNote(for day: DailyDashboard) -> String? {
         if day.habits.isEmpty {
-            // Never added a single real habit yet, on any day — a different message than
-            // "none due today", which already has habits elsewhere (2026-12-23, her request).
-            if store.habits.filter({ !$0.isDemoData }).isEmpty {
+            // A different message than "none due today", which already has habits
+            // elsewhere (2026-12-23, her request) — though the empty-state card above
+            // now carries the primary first-habit invitation, so this note stays secondary.
+            if !hasRealHabits {
                 return byGender(male: String(localized: "لسى ما ضفت عادات"),
                                  female: String(localized: "لسى ما ضفتي عادات"))
             }
@@ -347,7 +367,94 @@ struct DashboardHeader: View {
     }
 }
 
+// MARK: - First-habit empty state
+
+// Replaces the constellation card until the first real habit exists (2026-12-26). Najima and
+// her orbit sit directly on Home's own StarryBackground (already drawn behind this whole page),
+// not a separate card — the Little Dipper is already assigned automatically; this only invites
+// the first habit, never a star decision. Reuses OrbitRings and AnimatedStar exactly as used
+// elsewhere (My Sky, Missed Habit), no new assets.
+struct FirstHabitPrompt: View {
+    var onAddHabit: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            orbit
+            text
+            button
+        }
+        .frame(maxWidth: .infinity, minHeight: 260)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var orbit: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
+            let angle = context.date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: 26) / 26 * 360
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
+                                         center: .center, startRadius: 0, endRadius: 95))
+                    .frame(width: 190, height: 190)
+
+                OrbitRings(rotation: angle)
+                    .frame(width: 165, height: 165)
+                    .opacity(0.5)
+
+                // A single spark riding the same ring, in sync with its rotation — the first
+                // light about to begin its path, not an idle decoration.
+                Circle()
+                    .fill(AppTheme.gold)
+                    .frame(width: 7, height: 7)
+                    .shadow(color: AppTheme.gold.opacity(0.9), radius: 4)
+                    .offset(x: 78)
+                    .rotationEffect(.degrees(angle - 12))
+
+                AnimatedStar(imageName: "starWink", size: 112)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var text: some View {
+        VStack(spacing: 5) {
+            Text("سماؤك لسا فاضية")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(AppTheme.text)
+            Text(byGender(
+                male: String(localized: "أضف أول عادة ويضيء أول نجم بالدب الأصغر"),
+                female: String(localized: "أضيفي أول عادة ويضيء أول نجم بالدب الأصغر")
+            ))
+                .font(.system(size: 14))
+                .foregroundStyle(AppTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24)
+        }
+    }
+
+    private var button: some View {
+        Button(action: onAddHabit) {
+            Text(byGender(male: String(localized: "أضف أول عادة"), female: String(localized: "أضيفي أول عادة")))
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(AppTheme.background)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(AppTheme.accent, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .compositingGroup()
+        .shadow(color: AppTheme.accentShadow, radius: 0, y: 5)
+        .padding(.horizontal, 8)
+    }
+}
+
 #Preview {
     HomeView()
         .environment(HabitStore.preview)
+}
+
+#Preview("Empty: no habits yet") {
+    HomeView()
+        .environment(HabitStore(previewHabits: []))
 }
