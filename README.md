@@ -447,7 +447,7 @@ Implemented and covered by automated tests, waiting for the team's device checks
 **Requirements:** a current version of Xcode and an iPhone, iPad or simulator running iOS 17.0 or later. iCloud sync and Friends need a device (or simulator) signed in to iCloud. Signing needs an Apple Developer team with the iCloud, Sign in with Apple and Associated Domains capabilities.
 
 ```bash
-git clone https://github.com/xtvkyx/wahj.git
+git clone https://github.com/Lamisfaljabli/wahj.git
 cd wahj
 git checkout app-store
 ```
@@ -517,7 +517,7 @@ Wahj began as a collaborative project during the Apple Developer Academy, and th
 | Ghala | Sign in, appearance, name, welcome, first-time experience | [GitHub](https://github.com/lolo67fa) · [LinkedIn](https://www.linkedin.com/in/ghala-a-670a62380/) |
 | Ghaida | Daily habits flow: create a habit, set a duration, mark as done | [GitHub](https://github.com/Ghhaidaa) · [LinkedIn](https://www.linkedin.com/in/ghaida-bin-maadi-92674231a/) |
 | Lujain | Home, first star, completed constellation, Stars design artist | [GitHub](https://github.com/lujainayman1602-ux) · [LinkedIn](https://www.linkedin.com/in/lujain-ayman-9269b223a/) |
-| Lamis | My Habits, Missed Habit, Add Habit, Settings | [GitHub](https://github.com/xtvkyx) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/) |
+| Lamis | My Habits, Missed Habit, Add Habit, Settings | [GitHub](https://github.com/Lamisfaljabli) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/) |
 | Mays | Friends: home, choose a habit, choose a constellation, invitation, progress | [GitHub](https://github.com/maysAlh) · [LinkedIn](https://www.linkedin.com/in/mays-alhammad-300954326/) |
 | Zaha | Friends: home, choose a habit, choose a constellation, invitation, progress | [GitHub](https://github.com/zaha7) · [LinkedIn](https://www.linkedin.com/in/zaha-a-257635215/) |
 
@@ -527,6 +527,6 @@ Earlier screens from each member are kept in [`docs/screenshots`](docs/screensho
 
 **Lamis Al-Jabli: Developer & Maintainer.** Continues the development and maintenance of Wahj after the original project: moving its data to Apple's platform (SwiftData and CloudKit), account deletion with Sign in with Apple revocation, testing, and the App Store release.
 
-- [GitHub](https://github.com/xtvkyx) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/)
+- [GitHub](https://github.com/Lamisfaljabli) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/)
 
 The invite website at [wahj.link](https://wahj.link) is maintained by Ghaida.

@@ -34,7 +34,7 @@ Wahj has two independent versions in this one GitHub repository:
 - Ask only when authorization or Lamis's involvement is genuinely required (Apple account, device, deployment, destructive or irreversible actions); keep working on everything else.
 - Clearly report completed work, tests, commits and pending items. Never call something verified if it was only implemented or tested on one simulator.
 - Do only what was asked; don't change teammates' work unless it is required, and say so.
-- Commit authorship must accurately reflect who independently wrote the changes. Lamis's own work is authored as `xtvkyx <ljabli@icloud.com>`. An explicitly authorized contributor must use their own Git identity for their own commits. Never impersonate another contributor or add an AI as author, co-author or contributor.
+- Commit authorship must accurately reflect who independently wrote the changes. Lamis's own work is authored as `Lamisfaljabli <ljabli@icloud.com>`. An explicitly authorized contributor must use their own Git identity for their own commits. Never impersonate another contributor or add an AI as author, co-author or contributor.
 
 ## Files and ownership
 
@@ -73,7 +73,7 @@ The allowed client IDs must be checked against an explicit `APPLE_CLIENT_IDS` al
 ### Invite site (Phase 2, closed 2026-12-10)
 
 - `netlify/site/` is the invite site on `wahj-app.netlify.app`: `/i/CODE` invite page with a fallback for people without Wahj, and `/.well-known/apple-app-site-association` for Universal Links (main and `.dev` app). `netlify.toml` configures it alongside the revocation function.
-- The app shares `https://wahj-app.netlify.app/i/CODE` (`InviteCode.webHost`) and still accepts the old GitHub Pages links. Keep `invite-site/` (GitHub Pages, `xtvkyx.github.io`) unchanged so links shared from earlier builds keep working.
+- The app shares `https://wahj-app.netlify.app/i/CODE` (`InviteCode.webHost`) and still accepts the old GitHub Pages links. `invite-site/` holds the retired GitHub Pages invite files; that old host is no longer published and is no longer accepted by the app. Current invites use `wahj.link`.
 - The privacy policy draft is `netlify/drafts/privacy.html`. It isn't published until Lamis approves its text.
 - Same rules as the function: deploy only with the Netlify CLI and Lamis's approval; record the previous deploy ID for rollback.
 
