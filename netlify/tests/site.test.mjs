@@ -58,7 +58,7 @@ test("pages load nothing from other sites and have no inline scripts", () => {
     const html = readFileSync(path, "utf8");
     assert.doesNotMatch(html, /(src|href)="(https?:)?\/\//, path);
     assert.doesNotMatch(html, /<script>(?!<\/script>)/, path);
-    assert.doesNotMatch(html, /xtvkyx\.github\.io/, path);
+    assert.doesNotMatch(html, /\.github\.io/, path);
   }
   assert.match(read("i/index.html"), /<script src="\/invite.js"><\/script>/);
 });
