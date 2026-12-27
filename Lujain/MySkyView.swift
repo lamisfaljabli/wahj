@@ -402,7 +402,8 @@ struct MySkyView: View {
                     .frame(width: 60, height: 60)
                     .blur(radius: 12)
             }
-            ConstellationDrawing(index: slot.index, progress: complete ? 1 : 0, locked: false)
+            ConstellationDrawing(index: slot.index, progress: complete ? 1 : 0, locked: false,
+                                 revealsProgressively: true)
                 .frame(width: 92, height: 70)
                 .opacity(complete ? 1 : 0.22)
                 .scaleEffect(complete ? 1.12 : 0.95)

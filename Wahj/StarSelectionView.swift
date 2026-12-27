@@ -715,9 +715,13 @@ struct ConstellationDrawing: View {
                 } else {
                 ForEach(edges.indices, id: \.self) { i in
                     let edge = edges[i]
-                    let lit = !locked
-                        && edge.0 < litCount
-                        && edge.1 < litCount
+                    // The selection screens (Choose Your Star) preview the whole constellation
+                    // using the exact same lit treatment as an earned star — not an approximation
+                    // of it — by always counting as lit when the screen doesn't reveal
+                    // progressively (2026-12-26, her direction); real progress/lock still governs
+                    // every other screen via `!locked && ...` below, unchanged.
+                    let lit = !revealsProgressively
+                        || (!locked && edge.0 < litCount && edge.1 < litCount)
                     let hidden = revealsProgressively && !lit
 
                     curvedLine(from: positions[edge.0], to: positions[edge.1], edgeIndex: i)
@@ -744,7 +748,7 @@ struct ConstellationDrawing: View {
                 ForEach(positions.indices, id: \.self) { i in
                     let lit = lightsAlongPath
                         ? isStarLitAlongPath(i)
-                        : !locked && i < litCount
+                        : !revealsProgressively || (!locked && i < litCount)
                     let scale = scale(for: i)
 
                     let litSize = Self.litCircleSize(scale: scale)
