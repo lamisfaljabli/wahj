@@ -24,10 +24,23 @@ struct SettingsView: View {
     // ذكر / أنثى (Lamis/UserGender.swift), changeable here at any time.
     @AppStorage(UserGender.storageKey, store: .standard) private var gender = ""
 
-    // Contact Us opens the mail composer: the same subject for everyone, and a short editable start.
+    // Email opens the mail composer: the same subject for everyone, and a short editable start.
     private static let supportAddress = "wahj.support@gmail.com"
     private static let supportSubject = "وهج | Wahj"
     @State private var mailUnavailable = false
+
+    // FAQ and Contact Us (2026-12-27): the existing wahj.link pages, shown in-app via Safari —
+    // not rebuilt natively. Both already support `?lang=`, matching the app's own language.
+    @State private var isShowingFAQ = false
+    @State private var isShowingContactForm = false
+
+    private var faqURL: URL {
+        URL(string: "https://wahj.link/?lang=\(language.rawValue)#faq")!
+    }
+
+    private var contactFormURL: URL {
+        URL(string: "https://wahj.link/contact.html?lang=\(language.rawValue)")!
+    }
 
     var body: some View {
         ScrollView {
@@ -98,8 +111,27 @@ struct SettingsView: View {
 
                         Divider().overlay(Theme.border)
 
+                        // الأسئلة الشائعة: قسم موجود في الصفحة الرئيسية لموقع وهج (#faq)، مو صفحة
+                        // مستقلة — يفتح بنفس لغة التطبيق (2026-12-27).
+                        Button { isShowingFAQ = true } label: {
+                            row(icon: "questionmark.circle", title: String(localized: "الأسئلة الشائعة")) { chevron }
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Theme.border)
+
+                        // تواصل معنا: نموذج الموقع الحقيقي (Formspree)، يفتح داخل التطبيق بدون
+                        // إعادة بنائه — يحافظ على التحقق والتأكيد والحماية من البوتات كما هي
+                        // (2026-12-27). يختلف عن «البريد الإلكتروني» تحته.
+                        Button { isShowingContactForm = true } label: {
+                            row(icon: "bubble.left.and.bubble.right", title: String(localized: "تواصل معنا")) { chevron }
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Theme.border)
+
                         Button(action: contactUs) {
-                            row(icon: "envelope", title: String(localized: "تواصل معنا")) { chevron }
+                            row(icon: "envelope", title: String(localized: "البريد الإلكتروني")) { chevron }
                         }
                         .buttonStyle(.plain)
 
@@ -149,6 +181,12 @@ struct SettingsView: View {
         .fullScreenCover(isPresented: $isReplayingIntro) {
             WelcomeView { isReplayingIntro = false }
                 .withoutTabBarRoom()
+        }
+        .sheet(isPresented: $isShowingFAQ) {
+            SafariView(url: faqURL)
+        }
+        .sheet(isPresented: $isShowingContactForm) {
+            SafariView(url: contactFormURL)
         }
     }
 
