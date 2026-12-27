@@ -31,7 +31,7 @@ Wahj has two independent versions in this one GitHub repository:
 - Ask only when authorization or Lamis's involvement is genuinely required (Apple account, device, deployment, destructive or irreversible actions); keep working on everything else.
 - Clearly report completed work, tests, commits and pending items. Never call something verified if it was only implemented or tested on one simulator.
 - Do only what was asked; don't change teammates' work unless it is required, and say so.
-- Commit authorship must accurately reflect who independently wrote the changes. Lamis's own work is authored as `xtvkyx <ljabli@icloud.com>`. An explicitly authorized contributor must use their own Git identity for their own commits. Never impersonate another contributor or add an AI as author, co-author or contributor.
+- Commit authorship must accurately reflect who independently wrote the changes. Lamis's own work is authored as `Lamisfaljabli <ljabli@icloud.com>`. An explicitly authorized contributor must use their own Git identity for their own commits. Never impersonate another contributor or add an AI as author, co-author or contributor.
 
 ## Files and ownership
 

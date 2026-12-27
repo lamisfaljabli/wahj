@@ -97,7 +97,7 @@ Wahj uses Apple's platform services for its data and synchronization features.
 **Requirements:** Xcode 27 or later and an iPhone or simulator running iOS 17.0 or later. iCloud sync and Friends need a device (or simulator) signed in to iCloud; signing needs an Apple Developer team with the iCloud, Sign in with Apple and Associated Domains capabilities.
 
 ```bash
-git clone https://github.com/xtvkyx/wahj.git
+git clone https://github.com/Lamisfaljabli/wahj.git
 cd wahj
 git checkout app-store
 ```
@@ -176,7 +176,7 @@ Wahj was originally developed as a collaborative project during the Apple Develo
 | Ghala | Sign in, appearance, name, welcome, first-time experience | [GitHub](https://github.com/lolo67fa) · [LinkedIn](https://www.linkedin.com/in/ghala-a-670a62380/) |
 | Ghaida | Daily habits flow: create a habit, set a duration, mark as done | [GitHub](https://github.com/Ghhaidaa) · [LinkedIn](https://www.linkedin.com/in/ghaida-bin-maadi-92674231a/) |
 | Lujain | Home, first star, completed constellation, Stars design artist | [GitHub](https://github.com/lujainayman1602-ux) · [LinkedIn](https://www.linkedin.com/in/lujain-ayman-9269b223a/) |
-| Lamis | My Habits, Missed Habit, Add Habit, Settings | [GitHub](https://github.com/xtvkyx) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/) |
+| Lamis | My Habits, Missed Habit, Add Habit, Settings | [GitHub](https://github.com/Lamisfaljabli) · [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/) |
 | Mays | Friends: home, choose a habit, choose a constellation, invitation, progress | [GitHub](https://github.com/maysAlh) · [LinkedIn](https://www.linkedin.com/in/mays-alhammad-300954326/) |
 | Zaha | Friends: home, choose a habit, choose a constellation, invitation, progress | [GitHub](https://github.com/zaha7) · [LinkedIn](https://www.linkedin.com/in/zaha-a-257635215/) |
 
@@ -188,7 +188,7 @@ All screens are connected in one app: sign in → onboarding → choose a star �
 
 Continuing development and maintenance of Wahj following the original collaborative project, with a focus on improving the app, transitioning its data infrastructure to Apple's ecosystem, testing, performance improvements, and preparing for App Store release.
 
-- [GitHub](https://github.com/xtvkyx)
+- [GitHub](https://github.com/Lamisfaljabli)
 - [LinkedIn](https://www.linkedin.com/in/lamis-aljabli/)
 
 ---
