@@ -98,6 +98,66 @@ func habitsDoneText(_ done: Int, of total: Int, arabic: Bool = appUsesArabic) ->
     return "أنجزت \(arabicNumber(done)) من \(counted) اليوم"
 }
 
+// Times per day. Arabic: مرة واحدة، مرتين، ثلاث مرات … عشر مرات، then ١١ مرة، ٢٠ مرة …
+// (from 11 the noun is singular). English: 1 time, 2 times. Shared by Wahj/AddHabitView.swift's
+// goal wheel and this file's own timesDoneText below, so the wording can't drift between them.
+func timesText(_ n: Int, arabic: Bool = appUsesArabic) -> String {
+    guard arabic else { return n == 1 ? "1 time" : "\(n) times" }
+    let words = [1: "مرة واحدة", 2: "مرتين", 3: "ثلاث مرات", 4: "أربع مرات", 5: "خمس مرات",
+                 6: "ست مرات", 7: "سبع مرات", 8: "ثماني مرات", 9: "تسع مرات", 10: "عشر مرات"]
+    return words[n] ?? "\(arabicNumber(n)) مرة"
+}
+
+// A habit's progress today when it's set to more than once a day: "٣ من خمس مرات" / "3 of 5
+// times". Used wherever a habit's ring/checkbox needs to show real partial progress, not just
+// done/not done (Lamis/HabitCard.swift, Lujain/Habit.swift).
+func timesDoneText(_ done: Int, of goal: Int, arabic: Bool = appUsesArabic) -> String {
+    guard arabic else { return "\(done) of \(goal) \(goal == 1 ? "time" : "times")" }
+    return "\(arabicNumber(done)) من \(timesText(goal))"
+}
+
+// Same text for the same day (so it doesn't change on every redraw), different the next day —
+// the exact rotation technique Nujaima's own notifications already use (Shared/
+// NujaimaNotifications.swift's `NotificationPlanner.seed`), kept separate here since this is a
+// different surface (today's Home header, not a scheduled notification).
+private func homeGreetingSeed(_ dayKey: String, _ salt: String) -> Int {
+    (dayKey + salt).unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7FFF_FFFF }
+}
+
+// Home's greeting line (UX audit finding #6, 2026-12-28): today a bare "صباح الخير"/"مساء الخير"
+// showed every single day, forever, with no reaction to anything the person actually did. Still
+// no tutorial-style system and no new assets — a handful of lines per situation, rotated by the
+// day so it doesn't repeat, plus two real moments the app already knows about: returning after
+// several days away, and a streak milestone reached today. Only meant for *today*'s own header;
+// a past day in Home's swipeable week row keeps a plain, unvaried greeting (see call site).
+func homeGreeting(isMorning: Bool, name: String, dayKey: String,
+                 streakDays: Int, daysSinceLastOpen: Int?) -> String {
+    let person = name.isEmpty ? "" : " يا \(name)"
+
+    if let daysSinceLastOpen, daysSinceLastOpen >= 3 {
+        let seed = homeGreetingSeed(dayKey, "welcomeBack")
+        let lines = [
+            String(localized: "اشتقنا لك\(person)"),
+            byGender(male: String(localized: "وحشتنا\(person)، يلا نكمل؟"),
+                     female: String(localized: "وحشتنا\(person)، يلا نكملين؟"),
+                     unset: String(localized: "وحشتنا\(person)، يلا نكمل؟"))
+        ]
+        return lines[seed % lines.count]
+    }
+
+    if [7, 14, 30, 50, 100].contains(streakDays) {
+        return String(localized: "ستريكك \(streakDaysText(streakDays)) الحين، يا سلام عليك")
+    }
+
+    let seed = homeGreetingSeed(dayKey, isMorning ? "morning" : "evening")
+    let lines = isMorning
+        ? [String(localized: "صباح الخير\(person)"), String(localized: "صباحك نور\(person)"),
+           String(localized: "يوم جديد\(person)")]
+        : [String(localized: "مساء الخير\(person)"), String(localized: "ليلتك نور\(person)"),
+           String(localized: "كيف كان يومك\(person)؟")]
+    return lines[seed % lines.count]
+}
+
 // A day's star on Home's week row, read from that day's habits (display only; the rules for
 // points and streaks don't change): every habit done = full, some = half, none = empty;
 // no star for a day without habits or one still to come.

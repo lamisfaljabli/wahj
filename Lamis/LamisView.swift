@@ -186,6 +186,17 @@ struct LamisView: View {
                 }
                 .tint(AppTheme.accent)
             }
+            // A finished journey's own next step, swiped from the other edge so it never crowds
+            // Edit/Delete: the same restart the finish alert offers (HabitStore.restart) — earlier
+            // points and stars stay exactly as they are, only this habit's own journey starts again.
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if habit.isFinished {
+                    Button { store.restart(habit) } label: {
+                        Label("ابدأ رحلة جديدة", systemImage: "arrow.clockwise")
+                    }
+                    .tint(AppTheme.accent)
+                }
+            }
             // The card and everything inside it (ring, star, ⋯ menu) move as one unit when the
             // list reorders, and a starred card passes in front instead of overlapping.
             .geometryGroup()
@@ -193,8 +204,18 @@ struct LamisView: View {
             // Tap a card to edit it; long-press for more options.
             .contentShape(RoundedRectangle(cornerRadius: 24))
             .onTapGesture { editingHabit = habit }
-            .accessibilityAction(named: String(localized: "تعديل")) { editingHabit = habit }
+            .accessibilityActions {
+                Button(String(localized: "تعديل")) { editingHabit = habit }
+                if habit.isFinished {
+                    Button(String(localized: "ابدأ رحلة جديدة")) { store.restart(habit) }
+                }
+            }
             .contextMenu {
+                if habit.isFinished {
+                    Button("ابدأ رحلة جديدة", systemImage: "arrow.clockwise") {
+                        store.restart(habit)
+                    }
+                }
                 Button("تعديل", systemImage: "pencil") {
                     editingHabit = habit
                 }
@@ -208,7 +229,7 @@ struct LamisView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             Spacer()
-            Image("app icon?")
+            Image("starIcon")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 160, height: 160)

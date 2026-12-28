@@ -60,6 +60,18 @@ struct SettingsView: View {
                     }
                 }
 
+                // A simple recap of what's been built so far (UX audit finding #7): best streak,
+                // total completions, habits finished, constellations lit — all already computed
+                // elsewhere (Lamis/StatsView.swift), nothing new tracked just for this screen.
+                section(title: String(localized: "تقدمك"), note: String(localized: "أرقامك من البداية")) {
+                    NavigationLink {
+                        StatsView()
+                    } label: {
+                        row(icon: "chart.bar.fill", title: String(localized: "شوف تقدمك")) { chevron }
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 // Account (Ghala): who is signed in, and sign out
                 section(title: String(localized: "الحساب"), note: String(localized: "اسمك وطريقة مخاطبتك وتسجيل الدخول وحذف الحساب")) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -240,7 +252,7 @@ struct SettingsView: View {
                 .font(.largeTitle).bold()
                 .foregroundStyle(Theme.text)
             Spacer()
-            Image("app icon?")
+            Image("starIcon")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 64, height: 64)

@@ -21,6 +21,12 @@ struct HomeView: View {
     // Habits whose row is completing or moving: their taps are ignored meanwhile (habit id -> count).
     @State private var busyHabits: [String: Int] = [:]
 
+    // How long it's been since Home was last open, for today's greeting only (Lamis/DayCountText.swift's
+    // homeGreeting, UX audit finding #6). Read once per app session, then immediately refreshed to
+    // now — never recomputed while swiping through past days in the week row.
+    @AppStorage("home.lastOpenedDate.v1") private var lastOpenedTimestamp: Double = 0
+    @State private var daysSinceLastOpen: Int?
+
     init(selectedTab: Binding<Int> = .constant(0)) {
         _selectedTab = selectedTab
         _selectedDayID = State(initialValue: DayKey.key(for: .now))
@@ -56,16 +62,22 @@ struct HomeView: View {
         let calendar = Calendar.current
         let editable = store.canEditCompletion(on: date)
         let isFuture = calendar.startOfDay(for: date) > store.today
+        let isToday = calendar.isDateInToday(date)
         return store.habits
             .filter { !$0.isDemoData && store.isDue($0, on: date) }
             .map { habit in
-                DashboardHabit(
+                let done = store.isCompleted(habit, on: date)
+                return DashboardHabit(
                     id: habit.id.uuidString,
                     title: habit.name,
                     points: StarProgress.pointsPerHabit,
-                    isDone: store.isCompleted(habit, on: date),
+                    isDone: done,
                     isEditable: editable,
-                    isFuture: isFuture
+                    isFuture: isFuture,
+                    dailyGoal: habit.dailyGoal,
+                    // Only today's live count can be partial; a past day only remembers
+                    // whether it was finished, not how many of its taps were logged.
+                    todayCount: isToday ? habit.todayCount : (done ? habit.dailyGoal : 0)
                 )
             }
     }
@@ -77,14 +89,25 @@ struct HomeView: View {
         let habits = HomeHabitOrder.arrange(dueHabits(on: date), held: heldHabits[DayKey.key(for: date)] ?? [:])
 
         let hour = calendar.component(.hour, from: .now)
-        let greeting = hour < 12 ? String(localized: "صباح الخير") : String(localized: "مساء الخير")
         let dayLetters = [String(localized: "س"), String(localized: "ح"), String(localized: "ن"), String(localized: "ث"), String(localized: "ر"), String(localized: "خ"), String(localized: "ج")]
+        // Varied, but only for today's own header (UX audit finding #6) — a past day in the week
+        // row keeps a plain, unvaried greeting, since "welcome back"/milestone wording only makes
+        // sense about the present moment, not a day being looked back on.
+        let dayKey = DayKey.key(for: date)
+        let greeting: String
+        if calendar.isDateInToday(date) {
+            greeting = homeGreeting(isMorning: hour < 12, name: displayName, dayKey: dayKey,
+                                    streakDays: store.appStreak, daysSinceLastOpen: daysSinceLastOpen)
+        } else {
+            let plain = hour < 12 ? String(localized: "صباح الخير") : String(localized: "مساء الخير")
+            greeting = displayName.isEmpty ? plain : String(localized: "\(plain) يا \(displayName)")
+        }
 
         return DailyDashboard(
-            id: DayKey.key(for: date),
+            id: dayKey,
             weekdaySymbol: dayLetters[dayIndex],
             dayNumber: arabicNumber(calendar.component(.day, from: date)),
-            greeting: displayName.isEmpty ? greeting : String(localized: "\(greeting) يا \(displayName)"),
+            greeting: greeting,
             dateText: date.formatted(
                 .dateTime.weekday(.wide).day().month(.wide).locale(appLocale)
             ),
@@ -182,6 +205,16 @@ struct HomeView: View {
             if selectedDayID == DayKey.key(for: oldDay) {
                 selectedDayID = DayKey.key(for: newDay)
             }
+        }
+        // Once per app session: notes how long it's been since Home was last open (today's
+        // greeting only), then refreshes the saved date to now.
+        .task {
+            if lastOpenedTimestamp > 0 {
+                let last = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: lastOpenedTimestamp))
+                let today = Calendar.current.startOfDay(for: .now)
+                daysSinceLastOpen = Calendar.current.dateComponents([.day], from: last, to: today).day
+            }
+            lastOpenedTimestamp = Date.now.timeIntervalSince1970
         }
     }
 

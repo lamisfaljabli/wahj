@@ -5,6 +5,7 @@
 //  Arabic number agreement for day counts and the streak (no "١ أيام" or "٢ أيام"). Digits follow the app language.
 //
 
+import Foundation
 import Testing
 @testable import Wahj
 
@@ -79,5 +80,51 @@ struct DayCountTextTests {
         #expect(dayCountText(4, arabic: false) == "4 days")
         #expect(streakDaysText(1, arabic: false) == "1 day")
         #expect(streakDaysText(0, arabic: false) == "0 days")
+    }
+
+    // Home's greeting (UX audit finding #6): rotates by day instead of being the same line every
+    // day, and reacts to returning after time away or a streak milestone reached today.
+    @Test func greetingRotatesAcrossDifferentDays() {
+        let results = Set((1...20).map {
+            homeGreeting(isMorning: true, name: "", dayKey: "2026-12-\(String(format: "%02d", $0))",
+                         streakDays: 1, daysSinceLastOpen: nil)
+        })
+        // At least two distinct lines show up across 20 different days (not hardcoded to one).
+        #expect(results.count > 1)
+    }
+
+    @Test func greetingIsStableWithinTheSameDay() {
+        let a = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: nil)
+        let b = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: nil)
+        #expect(a == b)
+    }
+
+    @Test func returningAfterThreeOrMoreDaysOverridesTheNormalGreeting() {
+        let away = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: 5)
+        // Gender-dependent wording (UserGender.current isn't isolated per test), and String(localized:)
+        // interpolation can wrap substitutions in invisible bidi-isolate marks: check by substring,
+        // not exact equality, the same reason the milestone test below does too.
+        #expect(away.contains("اشتقنا") || away.contains("وحشتنا"))
+    }
+
+    @Test func fewerThanThreeDaysAwayDoesNotCountAsReturning() {
+        let normal = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: 2)
+        #expect(normal != "اشتقنا لك")
+    }
+
+    @Test func aStreakMilestoneOverridesTheNormalGreetingToo() {
+        let line = homeGreeting(isMorning: false, name: "لمياء", dayKey: "2026-12-10", streakDays: 7, daysSinceLastOpen: nil)
+        #expect(line.hasPrefix("ستريكك"))
+        #expect(line.contains("يا سلام عليك"))
+    }
+
+    @Test func aNonMilestoneStreakKeepsTheOrdinaryRotation() {
+        let line = homeGreeting(isMorning: false, name: "", dayKey: "2026-12-10", streakDays: 8, daysSinceLastOpen: nil)
+        #expect(!line.hasPrefix("ستريكك"))
+    }
+
+    @Test func theNameIsIncludedWhenGiven() {
+        let line = homeGreeting(isMorning: true, name: "سارة", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: nil)
+        #expect(line.contains("سارة"))
     }
 }

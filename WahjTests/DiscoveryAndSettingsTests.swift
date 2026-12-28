@@ -85,9 +85,11 @@ struct DiscoveryAndSettingsTests {
         #expect(add.components(separatedBy: ".padding(.horizontal, -22)").count - 1 == 2)
     }
 
-    @Test func settingsHasFourExplainedSectionsWithReplayContactAndTerms() throws {
+    @Test func settingsHasFiveExplainedSectionsWithReplayContactAndTerms() throws {
         let settings = try source("Lamis/SettingsView.swift")
-        #expect(settings.components(separatedBy: "section(title:").count - 1 == 4)
+        // Was 4 (Look, Account, Notifications/Language, About); the progress recap section
+        // (Lamis/StatsView.swift, UX audit finding #7) added a 5th, 2026-12-28.
+        #expect(settings.components(separatedBy: "section(title:").count - 1 == 5)
         // «شوف التعريف مرة ثانية» replays the ORIGINAL intro (Lamis, 2026-12-12), never the guided
         // onboarding; the replay closes back to Settings and doesn't go on to the star screen.
         #expect(settings.contains("شوف التعريف مرة ثانية"))

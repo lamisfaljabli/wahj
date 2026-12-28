@@ -308,4 +308,47 @@ enum HabitProgress {
             .map { Timeline(habit: $0, log: log, includeDemo: includeDemo, calendar: calendar) }
         return streak(timelines: timelines, today: today, calendar: calendar)
     }
+
+    // The longest streak ever reached, not just the current one — for the progress recap only
+    // (Lamis/StatsView.swift, UX audit finding #7). Walks the same way `streak` does, but keeps
+    // going past a broken day instead of stopping, tracking the best run seen rather than only
+    // the one ending today. Day-to-day streak logic above (`streak`, `appStreak`) is unchanged.
+    static func bestStreak(timelines: [Timeline], today: Date, calendar: Calendar) -> Int {
+        guard !timelines.isEmpty, let earliest = timelines.map(\.startKey).min() else { return 0 }
+
+        var day = calendar.startOfDay(for: today)
+        var current = 0
+        var best = 0
+        var steps = 0
+
+        while steps < 3_660 {
+            let key = DayKey.key(for: day, calendar: calendar)
+            if key < earliest { break }
+
+            let due = timelines.filter { $0.isDue(day, key: key) }
+            if !due.isEmpty {
+                if due.allSatisfy({ $0.isCompleted(key) || $0.isForgiven(key) }) {
+                    current += 1
+                    best = max(best, current)
+                } else {
+                    current = 0
+                }
+            }
+
+            steps += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previous
+        }
+        return best
+    }
+
+    static func bestAppStreak<H: ProgressTrackable>(
+        habits: [H], log: HabitLog, today: Date,
+        calendar: Calendar = DayKey.calendar(), includeDemo: Bool = false
+    ) -> Int {
+        let timelines = habits
+            .filter { includeDemo || !$0.isDemoData }
+            .map { Timeline(habit: $0, log: log, includeDemo: includeDemo, calendar: calendar) }
+        return bestStreak(timelines: timelines, today: today, calendar: calendar)
+    }
 }

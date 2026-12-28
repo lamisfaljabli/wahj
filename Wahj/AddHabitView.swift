@@ -702,14 +702,8 @@ struct AddHabitView: View {
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 
-    // Times per day. Arabic: مرة واحدة، مرتين، ثلاث مرات … عشر مرات، then ١١ مرة، ٢٠ مرة …
-    // (from 11 the noun is singular). English: 1 time, 2 times.
-    private func timesText(_ n: Int) -> String {
-        guard appUsesArabic else { return n == 1 ? "1 time" : "\(n) times" }
-        let words = [1: "مرة واحدة", 2: "مرتين", 3: "ثلاث مرات", 4: "أربع مرات", 5: "خمس مرات",
-                     6: "ست مرات", 7: "سبع مرات", 8: "ثماني مرات", 9: "تسع مرات", 10: "عشر مرات"]
-        return words[n] ?? "\(arabicNumber(n)) مرة"
-    }
+    // timesText(_:) itself now lives in Lamis/DayCountText.swift, shared with the habit cards
+    // that show real progress toward this same goal.
 
     // Saving with the reminder on: if iOS hasn't asked yet (and "Not now" wasn't chosen before),
     // Nujaima explains first, and the habit is saved when that closes (allowed or not).

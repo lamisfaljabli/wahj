@@ -79,6 +79,8 @@ final class HabitStore {
     // Computed from the log by recompute().
     private(set) var constellations = HabitProgress.Constellations()
     private(set) var appStreak = 0
+    // The longest streak ever reached, for the progress recap only (Lamis/StatsView.swift).
+    private(set) var bestAppStreak = 0
     // The real current day (not the day selected in the UI).
     private(set) var today = Calendar.current.startOfDay(for: .now)
 
@@ -558,6 +560,8 @@ final class HabitStore {
         constellations = HabitProgress.constellations(from: log.records, includeDemo: includeDemo)
         appStreak = HabitProgress.appStreak(habits: habits, log: log, today: .now,
                                             calendar: calendar, includeDemo: includeDemo)
+        bestAppStreak = max(appStreak, HabitProgress.bestAppStreak(habits: habits, log: log, today: .now,
+                                                                   calendar: calendar, includeDemo: includeDemo))
         refreshNotifications()
         writeWidgetSnapshot()
     }
@@ -576,12 +580,28 @@ final class HabitStore {
             habitsDoneToday: due.filter(\.isDoneToday).count,
             streak: appStreak,
             constellationName: StarProgress.names[index],
+            constellationIndex: index,
             constellationPoints: constellationPoints(index),
+            weekRatios: weekCompletionRatios(),
             isArabic: appUsesArabic,
             isMale: UserGender.current.map { $0 == .male },
             generatedAt: .now
         ).save()
         WidgetCenter.shared.reloadTimelines(ofKind: "WahjWidget")
+    }
+
+    // The last 7 days (oldest first, today last), each the fraction of that day's due habits that
+    // were completed — nil when nothing was due that day, so a rest day never reads as "missed".
+    // Same due/finished rules as `writeWidgetSnapshot`'s own today-only filter, just per past day.
+    private func weekCompletionRatios() -> [Double?] {
+        let calendar = Calendar.current
+        return (0..<7).reversed().map { offset -> Double? in
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: .now) else { return nil }
+            let due = habits.filter { isDue($0, on: day) && !$0.isFinished }
+            guard !due.isEmpty else { return nil }
+            let done = due.filter { isCompleted($0, on: day) }.count
+            return Double(done) / Double(due.count)
+        }
     }
 
     // MARK: - Notifications
@@ -728,7 +748,8 @@ final class HabitStore {
 
     // MARK: - Logging
 
-    // The + button: logs one more time for today (e.g. "I drank a glass of water").
+    // Logs one more time for today (e.g. "I drank a glass of water"); the shared entry point
+    // behind both the + button and `toggleDone`'s own tap.
     func logOnce(_ habit: Habit) {
         resetCountsIfNewDay()
         guard let index = habits.firstIndex(where: { $0.id == habit.id }),
@@ -743,7 +764,7 @@ final class HabitStore {
         }
     }
 
-    // Undoes the last + tap (or today's star).
+    // Undoes the last tap, whether it came from the + button or `toggleDone`.
     func undoOnce(_ habit: Habit) {
         guard let index = habits.firstIndex(where: { $0.id == habit.id }),
               habits[index].todayCount > 0 else { return }
@@ -755,21 +776,17 @@ final class HabitStore {
         sync?.undoTaps(habitID: habits[index].id, all: false)
     }
 
-    // The star: marks the whole habit as done (or not done) for today.
+    // The main tap target (the ring/checkbox wherever a habit is shown): one real completion
+    // per tap, same as `logOnce`, so a habit set to several times a day genuinely needs that many
+    // taps; tapping again once it's done undoes the most recent one, via `undoOnce`. For a
+    // once-a-day habit (dailyGoal 1, the common case) this is exactly the old one-tap-done,
+    // one-tap-undo behavior, because one tap always equals the whole goal.
     func toggleDone(_ habit: Habit) {
-        resetCountsIfNewDay()
-        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
-
-        if habits[index].isDoneToday {
-            uncompleteToday(at: index)
-            habits[index].todayCount = 0
-            sync?.undoTaps(habitID: habits[index].id, all: true)
-        } else if habits[index].canLogToday {
-            sync?.recordTap(habitID: habits[index].id,
-                            amount: habits[index].dailyGoal - habits[index].todayCount)
-            habits[index].todayCount = habits[index].dailyGoal
-            habits[index].lastLogDate = .now
-            completeToday(at: index)
+        guard let current = habits.first(where: { $0.id == habit.id }) else { return }
+        if current.isDoneToday {
+            undoOnce(current)
+        } else {
+            logOnce(current)
         }
     }
 

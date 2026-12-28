@@ -77,11 +77,17 @@ struct RootView: View {
                 .transition(.opacity)
             }
         }
+        // Finishing a journey always offers a real next step (Lamis, 2026-12-28), not just a
+        // dismissal: the same "start again, earlier points stay" restart My Habits' finished
+        // section already offers later (HabitStore.restart), right at the moment it matters most.
         .alert("مبروك!", isPresented: Binding(
             get: { store.justFinished != nil },
             set: { if !$0 { store.justFinished = nil } }
-        ), presenting: store.justFinished) { _ in
-            Button("شكراً") { }
+        ), presenting: store.justFinished) { habit in
+            Button(byGender(male: String(localized: "ابدأ رحلة جديدة"), female: String(localized: "ابدئي رحلة جديدة"))) {
+                store.restart(habit)
+            }
+            Button("شكراً", role: .cancel) { }
         } message: { habit in
             // «٢١ يوم» with the right Arabic count (Lamis/DayCountText.swift).
             Text("كملت رحلة \(habit.name): \(dayCountText(habit.durationDays))!")

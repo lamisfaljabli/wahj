@@ -351,6 +351,14 @@ struct StartHabitTogetherScreen: View {
                         .scaledFont(size: 15)
                         .foregroundStyle(FriendsTheme.subtle)
                         .padding(.top, 32)
+                    // Upfront, not only after leaving (UX audit finding #8, 2026-12-28): the invitee
+                    // already gets this same reassurance up front (Mays/InviteAcceptView.swift);
+                    // the person picking the habit here deserves the equivalent heads-up before
+                    // committing, not only in the leave-confirmation dialog afterward.
+                    Text(String(localized: "تقدمك فيها بيصير مرئي لأعضاء الرحلة، وعاداتك الثانية تبقى خاصة"))
+                        .scaledFont(size: 13)
+                        .foregroundStyle(FriendsTheme.subtle.opacity(0.8))
+                        .padding(.top, 4)
                         .padding(.bottom, 14)
                     VStack(spacing: 14) {
                         ForEach(options) { option in

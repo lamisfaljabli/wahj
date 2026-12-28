@@ -45,6 +45,10 @@ struct FriendsListView: View {
     var onClose: (() -> Void)? = nil
     @State private var pastJourney: JourneyState?
     @Environment(\.dismiss) private var dismiss
+    // Shows once, the first time this device sees this journey reach its 100 points (UX audit
+    // finding #5, 2026-12-28) — the same "fire once, remember locally" rule My Sky's own personal
+    // completion already uses (Lujain/MySkyView.swift), via Lamis/JourneyCelebrationOverlay.swift.
+    @State private var celebrating = false
 
     private var starName: String {
         StarProgress.names[min(max(state.journey.constellationIndex, 0), StarProgress.names.count - 1)]
@@ -120,6 +124,15 @@ struct FriendsListView: View {
             }
             .scrollIndicators(.hidden)
             // The tab bar is drawn once by RootView (Lamis/RootView.swift).
+
+            if celebrating {
+                JourneyCelebrationOverlay(
+                    title: String(localized: "اكتملت رحلتكم في \"\(state.journey.habitTitle)\"!"),
+                    subtitle: String(localized: "\(starName) مكتملة، وكل نجومها مضيئة"),
+                    onClose: { celebrating = false }
+                )
+                .transition(.opacity)
+            }
         }
         // الصفحة من اليمين لليسار
         .environment(\.layoutDirection, appLayoutDirection)
@@ -128,6 +141,13 @@ struct FriendsListView: View {
             guard !isPast else { return }
             service.refresh()
             await loadInvites()
+        }
+        // Checked on appear and every time the points change (a cheer/completion arriving while
+        // the page is already open shouldn't need a reopen to notice it just finished).
+        .onChange(of: state.points, initial: true) { _, _ in
+            guard !isPast, state.isCompleted, !JourneyCelebrationSeen.hasCelebrated(state.id) else { return }
+            JourneyCelebrationSeen.markCelebrated(state.id)
+            withAnimation(.easeOut(duration: 0.3)) { celebrating = true }
         }
         .sheet(item: $pastJourney) { past in
             FriendsListView(state: past, allStates: [], selectedTab: $selectedTab, isPast: true)
