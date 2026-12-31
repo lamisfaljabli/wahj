@@ -60,7 +60,7 @@ Wahj was built in phases, from the Academy version to the App Store release. Eac
 | [![Phase 2](https://img.shields.io/badge/Phase_2-744793?style=for-the-badge)](phases/Phase%202/README.md) | **[Invite hosting and privacy policy](phases/Phase%202/README.md)** | Invite pages, Universal Links and the privacy policy draft | Closed (10 Dec 2026) |
 | [![Phase 3](https://img.shields.io/badge/Phase_3-744793?style=for-the-badge)](phases/Phase%203/README.md) | **[UX and first-use experience](phases/Phase%203/README.md)** | UX audit, onboarding, Settings, notifications and team feedback | Done (12 Dec 2026) |
 | [![Phase 4](https://img.shields.io/badge/Phase_4-744793?style=for-the-badge)](phases/Phase%204/README.md) | **[Visual polish and final experience](phases/Phase%204/README.md)** | Khuzama palette, Nujaima's orbit, constellation drawings and Arabic copy review | Done (12 Dec 2026) |
-| [![Phase 5](https://img.shields.io/badge/Phase_5-744793?style=for-the-badge)](phases/Phase%205/README.md) | **[App Store preparation and launch](phases/Phase%205/README.md)** | Readiness checklists, TestFlight builds and App Review | Completed: Wahj is on the App Store |
+| [![Phase 5](https://img.shields.io/badge/Phase_5-744793?style=for-the-badge)](phases/Phase%205/README.md) | **[App Store preparation and launch](phases/Phase%205/README.md)** | Readiness checklists, TestFlight builds and App Review | Wahj is on the App Store (20 Dec 2026) |
 
 ### Next: Update 1 (in progress)
 
