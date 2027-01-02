@@ -1,8 +1,16 @@
+<a id="top"></a>
+
+<p align="center">
+
+[![← Home](https://img.shields.io/badge/%E2%86%90_Home-33203F?style=for-the-badge)](../../README.md) [![← Phase 6](https://img.shields.io/badge/%E2%86%90_Phase_6-5A3670?style=for-the-badge)](../Phase%206/README.md)
+
+</p>
+
 # Phase 7 — Update 2 & Wahj Pro (Roadmap)
 
 > **This is a planning document only.** Nothing in this phase is implemented, scheduled, or approved for work. It records the intended scope of a future Update 2 and a future Wahj Pro subscription so the decisions aren't lost, and so future work can be checked against them. **Do not implement StoreKit, subscriptions, paywalls, premium restrictions, or Firebase changes from this document** — that requires its own explicit approval, separate from writing this page.
 >
-> Recorded 31 December 2026, alongside [Phase 6 — Update 1](../phase-6-update-1/README.md), which must ship first.
+> Recorded 31 December 2026, alongside [Phase 6 — Update 1](../Phase%206/README.md), which must ship first.
 
 ## Planned Free experience
 
@@ -34,7 +42,7 @@
 
 ## Verify against the actual code before implementing anything above
 
-This roadmap was written from product intent, not from the current codebase, and `app-store`'s code is moving fast (see [Phase 6](../phase-6-update-1/README.md)). Two things already found while documenting Phase 6 affect these assumptions and must be re-checked when this phase is actually picked up:
+This roadmap was written from product intent, not from the current codebase, and `app-store`'s code is moving fast (see [Phase 6](../Phase%206/README.md)). Two things already found while documenting Phase 6 affect these assumptions and must be re-checked when this phase is actually picked up:
 
 - **Streak restores are already being changed to 2/month in Update 1's in-progress work** (`Lamis/MissedHabitView.swift`, `Lamis/StreakCard.swift` — see Phase 6). If that ships before Phase 7 starts, "two streak restores per month" is already the Free baseline, not new work — only the Pro tier's "five per month" and the actual limit-enforcement/entitlement-gating logic would be new.
 - **Update 1's in-progress widget work already adds a `.systemMedium` family** alongside `.systemSmall` (see Phase 6), which may already satisfy "one small and one rectangular widget" for Free before Phase 7 begins — re-check what's actually shipped, not what's planned here, before scoping widget-restriction work.
@@ -58,3 +66,13 @@ Each of these is a distinct, non-trivial piece of future work. None should be st
 ## Scope boundary
 
 Phase 7 exists to make sure Update 2 / Pro work has a clear, written starting point — it is explicitly **not** authorization to start any of the above. Work on this phase only begins when you say so, starting from a fresh check of what Phase 6 actually shipped.
+
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+---
+
+<p align="center">
+
+[![← Home](https://img.shields.io/badge/%E2%86%90_Home-33203F?style=for-the-badge)](../../README.md) [![← Phase 6](https://img.shields.io/badge/%E2%86%90_Phase_6-5A3670?style=for-the-badge)](../Phase%206/README.md)
+
+</p>

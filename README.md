@@ -26,12 +26,12 @@ Miss a day and your star waits for you instead of going out.
 | Part | Sections |
 |---|---|
 | **1. [The app](#overview)** | [Overview](#overview) · [Screenshots](#screenshots) · [Features](#features) · [Privacy](#privacy) · [Technology and architecture](#technology-and-architecture) |
+| **[Development phases](#development-phases)** | [Phases 0–6](#development-phases) · [Next: Phase 7](#next-phase-7--update-2--wahj-pro-planning) |
 | **2. [Project status](#project-status)** | [Release](#release) · [Development progress](#development-progress) · [Open verification and known issues](#open-verification-and-known-issues) · [Recent changes](#recent-changes) |
 | **3. [Roadmap](#roadmap)** | [Planned](#planned-improvements) · [Ideas](#ideas-under-consideration) · [Deferred](#deferred) · [Future product direction](#future-product-direction) |
-| **4. [Development phases](#development-phases)** | [Phase 6 — Update 1](docs/phase-6-update-1/README.md) · [Phase 7 — Update 2 & Wahj Pro](docs/phase-7-update-2-pro/README.md) |
-| **5. [Release history and records](#release-history-and-records)** | [Build history](#build-history) · [Release checklist](#release-checklist-10) · [Readiness checklist](#app-store-readiness-checklist) · [Known issues](#known-issues-as-recorded) · [Completed work](#completed-work) · [Per-build changes](#what-each-build-added) |
-| **6. [Building Wahj](#building-wahj)** | [Getting started](#getting-started) · [Project structure](#project-structure) · [Design](#design) · [Release process](#release-process) |
-| **7. [Team](#team)** | [Original team](#original-team) · [Current development](#current-development) |
+| **4. [Release history and records](#release-history-and-records)** | [Build history](#build-history) · [Release checklist](#release-checklist-10) · [Readiness checklist](#app-store-readiness-checklist) · [Known issues](#known-issues-as-recorded) · [Completed work](#completed-work) · [Per-build changes](#what-each-build-added) |
+| **5. [How Wahj is built](#how-wahj-is-built)** | [Branches](#branches) · [Project structure](#project-structure) · [Design](#design) · [Release process](#release-process) |
+| **6. [Team](#team)** | [Original team](#original-team) · [Current development](#current-development) |
 
 ---
 
@@ -48,6 +48,24 @@ Wahj turns daily habits into a small game for young adults and busy people. Ever
 - **Private by design.** No ads, no tracking, no analytics.
 
 **Status:** Wahj 1.0.1 (21) is published on the [App Store](https://apps.apple.com/us/app/wahj-%D9%88%D9%87%D8%AC/id6841988351). It is maintained by Lamis Al-Jabli.
+
+## Development phases
+
+Wahj was built in phases, from the Academy version to the App Store release. Each phase has its own page. Open one below, then use the buttons at the top or bottom of the page to move to the next phase or back here.
+
+| | Phase | Focus | Status |
+|---|---|---|---|
+| [![Phase 0](https://img.shields.io/badge/Phase_0-744793?style=for-the-badge)](phases/Phase%200/README.md) | **[Academy: where it all started](phases/Phase%200/README.md)** | The original team version from the Apple Developer Academy | Kept on the `main` branch |
+| [![Phase 1](https://img.shields.io/badge/Phase_1-744793?style=for-the-badge)](phases/Phase%201/README.md) | **[Backend and account reliability](phases/Phase%201/README.md)** | Moving to Apple's platform, Sign in with Apple revocation, account deletion and restore | Closed (10 Dec 2026) |
+| [![Phase 2](https://img.shields.io/badge/Phase_2-744793?style=for-the-badge)](phases/Phase%202/README.md) | **[Invite hosting and privacy policy](phases/Phase%202/README.md)** | Invite pages, Universal Links and the privacy policy draft | Closed (10 Dec 2026) |
+| [![Phase 3](https://img.shields.io/badge/Phase_3-744793?style=for-the-badge)](phases/Phase%203/README.md) | **[UX and first-use experience](phases/Phase%203/README.md)** | UX audit, onboarding, Settings, notifications and team feedback | Done (12 Dec 2026) |
+| [![Phase 4](https://img.shields.io/badge/Phase_4-744793?style=for-the-badge)](phases/Phase%204/README.md) | **[Visual polish and final experience](phases/Phase%204/README.md)** | Khuzama palette, Nujaima's orbit, constellation drawings and Arabic copy review | Done (12 Dec 2026) |
+| [![Phase 5](https://img.shields.io/badge/Phase_5-744793?style=for-the-badge)](phases/Phase%205/README.md) | **[App Store preparation and launch](phases/Phase%205/README.md)** | Readiness checklists, TestFlight builds and App Review | Wahj is on the App Store (20 Dec 2026) |
+| [![Phase 6](https://img.shields.io/badge/Phase_6-744793?style=for-the-badge)](phases/Phase%206/README.md) | **[Update 1](phases/Phase%206/README.md)** | New launch intro with Nujaima, Friends moved from CloudKit to Firebase, widget expansion, scoring/performance refinements | Code-complete, committed (2 Jan 2027); device verification and TestFlight in progress |
+
+### Next: Phase 7 — Update 2 & Wahj Pro (planning)
+
+Planning only, not started or approved for implementation: the intended scope of a future Update 2 and a future Wahj Pro subscription. See [its page](phases/Phase%207/README.md) for the full recorded scope.
 
 ---
 
@@ -75,13 +93,41 @@ App Store screenshots from real app captures, in Arabic (top) and English (botto
 ## Features
 
 - **Habits your way:** choose the days, an icon, how many times a day, how long the journey lasts, and reminder times. Habit ideas help you start.
-- **Stars and constellations:** every completed habit earns 5 points; 100 points complete a constellation. Ten constellations (Little Dipper, Big Dipper, Cassiopeia, Orion, Scorpius, Draco, Suhail, Al-Thurayya, Al-Mirzam and Al-Simak): everyone starts with Little Dipper, and after it you choose any constellation you haven't completed; only the one you choose gets the points.
+- **Stars and constellations:** every completed habit earns 5 points; 100 points complete a constellation.
+
+  <details><summary>Details</summary>
+
+  Ten constellations (Little Dipper, Big Dipper, Cassiopeia, Orion, Scorpius, Draco, Suhail, Al-Thurayya, Al-Mirzam and Al-Simak): everyone starts with Little Dipper, and after it you choose any constellation you haven't completed; only the one you choose gets the points.
+
+  </details>
+
 - **Home and My Sky:** today's habits, a week row with a star for each day, your streak, and your sky lighting up as you go.
 - **Streaks with kindness:** missed a day? A small card says your star is still here. Once a calendar month you can restore the missed day and keep your streak, from the card or, for a few days after, from your streak on Home (it asks first).
 - **My Habits:** every habit, with a count under the title («لديك ٣ عادات» / "You have 3 habits"); swipe a habit to edit or delete it (a one-time tip shows how); a starred habit goes to the top of its section.
-- **Friends:** start a habit with up to two friends using an invite link (wahj.link) or code. A journey holds three people at most, including its owner. You share only that habit and its progress, follow a shared star together and encourage each friend once a day (a second encouragement the same day isn't sent).
-- **Friends Orbit (مدار الأصدقاء):** a dedicated sky showing every shared journey as its own star — tap the constellation preview on the Friends screen. Pinch to zoom, drag to pan and recenter, the same camera as My Sky; select a star to see its owner, habit, participants and progress, with "View Journey" opening the existing journey screen. Never shows personal My Sky data.
-- **Nujaima's notifications:** a general good-morning greeting at 9:00 and good-evening greeting at 8 PM, every day, with or without habits (a habit reminder set for that same minute is merged into the greeting, so it's one notification); reminders at your habits' times; at 8:30 PM a nudge for due habits that have no reminder time; at 9:30 PM a nudge to keep your streak. Nujaima explains notifications before iOS asks: once after onboarding, and when a reminder is turned on or a journey is started or joined.
+- **Friends:** start a habit with up to two friends using an invite link (wahj.link) or code.
+
+  <details><summary>Details</summary>
+
+  A journey holds three people at most, including its owner. You share only that habit and its progress, follow a shared star together and encourage each friend once a day (a second encouragement the same day isn't sent).
+
+  </details>
+
+- **Friends Orbit (مدار الأصدقاء):** a dedicated sky showing every shared journey as its own star — tap the constellation preview on the Friends screen.
+
+  <details><summary>Details</summary>
+
+  Pinch to zoom, drag to pan and recenter, the same camera as My Sky; select a star to see its owner, habit, participants and progress, with "View Journey" opening the existing journey screen. Never shows personal My Sky data.
+
+  </details>
+
+- **Nujaima's notifications:** a general good-morning greeting at 9:00 and good-evening greeting at 8 PM, every day, with or without habits (a habit reminder set for that same minute is merged into the greeting, so it's one notification); reminders at your habits' times; at 8:30 PM a nudge for due habits that have no reminder time; at 9:30 PM a nudge to keep your streak.
+
+  <details><summary>Details</summary>
+
+  Nujaima explains notifications before iOS asks: once after onboarding, and when a reminder is turned on or a journey is started or joined.
+
+  </details>
+
 - **Personal:** Arabic or English inside the app, masculine or feminine Arabic forms of address, light, dark or matching the iPhone.
 - **Your account:** Sign in with Apple, Sign in with Google, or use Wahj without an account — the two sign-in providers are never linked or merged, even for the same person; delete your account at any time from Settings.
 
@@ -137,7 +183,13 @@ Full policy: [wahj.link/privacy](https://wahj.link/privacy), also inside the app
 
 `███████████████████░` **96%**
 
-The score is a weighted checklist of the app's areas: 106 of 110 points (a Google Sign-In row was added this round, so the total grew from 105). An area earns its points when it is implemented and verified, either by automated tests or by the maintainer testing it on a device. The maintainer has device-tested the English interface, light mode, Settings, the missed-day card and Friends Orbit, so they are credited in full. Only checks that are still open (listed below) hold back points, and each one names the evidence it needs.
+The score is a weighted checklist of the app's areas:
+
+<details><summary>Details</summary>
+
+106 of 110 points (a Google Sign-In row was added this round, so the total grew from 105). An area earns its points when it is implemented and verified, either by automated tests or by the maintainer testing it on a device. The maintainer has device-tested the English interface, light mode, Settings, the missed-day card and Friends Orbit, so they are credited in full. Only checks that are still open (listed below) hold back points, and each one names the evidence it needs.
+
+</details>
 
 | Area | Weight | Done | Status and evidence needed |
 |---|---:|---:|---|
@@ -160,13 +212,47 @@ The score is a weighted checklist of the app's areas: 106 of 110 points (a Googl
 
 **Open device checks** (the fixes are in the published build and covered by automated tests; they still need a real-device check):
 
-- **Notification-tap crash fix.** A crash report from 1.0 (18) showed the notification delegate running off the main thread during a cold launch. In 1.0 (20) and later it is `@MainActor`. It still needs a cold-launch check on a device (force-quit, then tap a notification).
-- **Shared-habit deletion fix and one encouragement a day.** Deleting a shared habit now also leaves its journey in CloudKit, and a refresh heals accounts affected earlier. One encouragement per friend per day is covered by a regression suite. Both still need a real-device check with two Apple Accounts.
-- **Two-account Friends sync (1.0.2 (22), not yet public).** Not completed on a device yet: a prior attempt mixed an Xcode-install with an App Store install, which are on separate CloudKit environments (Development vs. Production) by platform design and can never share journeys with each other. Needs two devices on the **same** build (e.g. both on the next TestFlight build).
-- **Choose Your Star preview/confirm and switch-lock (1.0.2 (22), not yet public).** Only the chosen star shows unlocked; previewing a different star no longer saves a choice or routes points until confirmed; switching to another star is blocked once the chosen one has any progress. Covered by 22 automated tests (`ConstellationSelectionTests`); not yet seen on a device.
+- **Notification-tap crash fix.** A crash report from 1.0 (18) showed the notification delegate running off the main thread during a cold launch.
+
+  <details><summary>Details</summary>
+
+  In 1.0 (20) and later it is `@MainActor`. It still needs a cold-launch check on a device (force-quit, then tap a notification).
+
+  </details>
+
+- **Shared-habit deletion fix and one encouragement a day.** Deleting a shared habit now also leaves its journey in CloudKit, and a refresh heals accounts affected earlier.
+
+  <details><summary>Details</summary>
+
+  One encouragement per friend per day is covered by a regression suite. Both still need a real-device check with two Apple Accounts.
+
+  </details>
+
+- **Two-account Friends sync (1.0.2 (22), not yet public).** Not completed on a device yet: a prior attempt mixed an Xcode-install with an App Store install, which are on separate CloudKit environments (Development vs.
+
+  <details><summary>Details</summary>
+
+  Production) by platform design and can never share journeys with each other. Needs two devices on the **same** build (e.g. both on the next TestFlight build).
+
+  </details>
+
+- **Choose Your Star preview/confirm and switch-lock (1.0.2 (22), not yet public).** Only the chosen star shows unlocked; previewing a different star no longer saves a choice or routes points until confirmed; switching to another star is blocked once the chosen one has any progress.
+
+  <details><summary>Details</summary>
+
+  Covered by 22 automated tests (`ConstellationSelectionTests`); not yet seen on a device.
+
+  </details>
+
 - **Add Habit top spacing and My Sky point size (1.0.2 (22), not yet public).** Adjusted across several rounds of device screenshots; not independently re-confirmed against a fresh screenshot of the exact build being uploaded.
 
-**Known test failures.** Three `ReminderSchedulingTests` fail. They date from the 1.0 (19) change that merges a reminder into the greeting at the same minute. Two have a documented cause: one test expects a count that the merge deliberately changes, and another reserves one reminder slot too many for a habit that reminds eight times a day. The third has not been written up and needs a fresh look. None of them is fixed yet.
+**Known test failures.** Three `ReminderSchedulingTests` fail. They date from the 1.0 (19) change that merges a reminder into the greeting at the same minute.
+
+<details><summary>Details</summary>
+
+Two have a documented cause: one test expects a count that the merge deliberately changes, and another reserves one reminder slot too many for a habit that reminds eight times a day. The third has not been written up and needs a fresh look. None of them is fixed yet.
+
+</details>
 
 **Known limitations** (low priority, none blocks use):
 
@@ -182,17 +268,94 @@ The score is a weighted checklist of the app's areas: 106 of 110 points (a Googl
 
 Everything in this section is implemented and builds successfully, but **none of it is committed yet, and none of it has been confirmed on a real device by the maintainer** — a successful build and passing automated tests are not the same as her review. Treat every item below as awaiting that review unless it says otherwise.
 
-- **Guest mode could see a signed-in account's Friends journeys — fixed (2026-12-24), not yet committed.** Real, confirmed privacy issue, found by the maintainer testing on her own iPhone: after signing out and continuing as a guest, Friends still showed journeys belonging to the account she'd just signed out of. Root cause: Friends/CloudKit activation (`JourneyService.activate`, `Shared/SharedJourneys.swift`) has always followed the device's iCloud account, not Wahj's own signed-in identity — `ContentView.openIdentity()` called `friendsAccountCheck.check()` for any signed-in Wahj state, including guest, with no check for whether the identity was an actual Apple/Google account. Fix: `openIdentity()` (`Wahj/ContentView.swift`) now guards on `AppIdentity.isAccountOwner(owner)` before ever activating Friends; for a guest it instead calls `journeyService.activate(account: nil, ...)`, which also clears any journeys already loaded from a previous real account, so switching into guest mode never leaves stale Friends data on screen. Personal habit data (habits, completions, points, constellations, profile) was never affected by this — it's partitioned by the Wahj-level owner string already, confirmed separately. Covered by a new source-scan test (`GuestIdentityIsolationTests.guestNeverActivatesFriends`). **Not device-tested yet by the maintainer** — this needs her own verification (sign out, continue as guest, confirm Friends shows nothing) before it can be considered closed.
-- **Delete Account was reachable from guest mode — fixed (2026-12-24), not yet committed.** Found during the same investigation: the Delete Account button was only disabled when `accountID == nil`, but guest mode's owner is the non-nil string `"local"`, so the button was enabled and tappable for a guest. Because of the issue above, `AccountDeletion.deleteAccount`'s Friends-deletion step (`deleteMyFriendsData()`) acts on whatever CloudKit journeys are currently active for the device's iCloud account rather than on the passed-in owner, so a guest confirming this dialog could delete a real account's Friends/CloudKit data (zones and public invite records) while leaving that account's Apple/Google sign-in and personal habit data untouched (Apple token revocation is itself correctly gated on an `apple-` owner prefix, and personal-data deletion is correctly filtered by owner — both confirmed by reading the code directly). **The maintainer reported she triggered this while testing; her Friends journeys were very likely deleted from CloudKit as a result — this has not been independently verified, and nothing further was done to check or recover it, per her explicit instruction not to perform more live CloudKit operations while investigating.** Fix, in two places so a UI mistake alone can't cause this again: the Delete Account button (`Wahj/AccountMenu.swift`) is now only shown at all when signed in with a real account, and `AccountDeletion.deleteAccount` (`Lamis/AccountDeletion.swift`) itself now refuses to run for any owner that isn't `AppIdentity.isAccountOwner` (a new `AccountDeletionError.notAnAccount` case), so the safety doesn't depend on the UI remembering to check. Covered by a new behavioral test (`AccountDeletionTests.guestOrAnyNonAccountOwnerIsRefused`, checked against `"local"`, a legacy `"icloud-"` owner and an empty string) and a source-scan test (`GuestIdentityIsolationTests.deleteAccountIsNotShownForAGuest`).
-- **Friends empty-state background now matches Home (2026-12-24), not yet committed.** The zero-journey Friends screen (`FriendsScreen`, `Zaha/HabitScreens.swift`) used a plain flat-color background (`AppBackground`) instead of the decorated starfield every other main screen uses. Swapped to the same `StarryBackground()` Home uses, keeping its existing `.friendsStart` shooting-star lane; `StartHabitTogetherScreen` and every other screen still using `AppBackground` is untouched — only this one empty state changed. Confirmed with before/after preview renders in both light and dark appearance; content, mascot and layout unchanged.
-- **One WahjWidget prototype (2026-12-24), not yet committed.** A single `.systemSmall` home-screen widget — a progress snapshot showing today's habits done out of today's due count and the current streak, with Najima and the Khuzama palette, never a specific habit's name or any Friends/journey detail. New `WahjWidgetExtension` target and a new App Group (`group.com.Lamis-AlJabli.wahj`, entitlement added to both the app and the widget target) carry a small `WahjWidgetSnapshot` (`Shared/WidgetSnapshot.swift`, duplicated byte-for-byte in the widget target since it can't see the app target's sources) that `HabitStore.recompute()` writes whenever real progress changes, reusing its own already-computed `appStreak`/`constellationPoints` rather than duplicating any habit-progress logic inside the widget. The widget calls `WidgetCenter.reloadTimelines` after each write but otherwise uses a `.never` timeline policy — it does not promise live updates, and refreshes remain subject to iOS's own widget refresh budget. Handles no-data and no-habits-due-today gracefully (never shows an invented "0/0"). Arabic and English both render correctly, including RTL layout and Arabic-Indic digits (digits are mapped explicitly, not left to ambient locale, after an early preview render showed exactly the same kind of locale-dependent digit mismatch already tracked under `Phase4VisualTests` below). This is a prototype only — one widget, one family, by explicit instruction; no additional widget states have been built, and none should be until this one is reviewed.
-- **Friends Sky rendering fix (2026-12-24), not yet committed:** the Friends Sky constellation drawing (`Mays/FriendsOrbitView.swift`) was missing `lightsAlongPath: true` on its `ConstellationDrawing` call, so low-point journeys (5-10 points, the common case for a journey with few completions) rendered as if nothing had been earned yet — the stepped, whole-edge-at-a-time formula it was using by default needs far more real points before anything lights, unlike the continuous along-the-path formula every other screen uses. Added `lightsAlongPath: true` alongside the `revealsProgressively: true` from the change below. Verified visually (not just by formula) using the actual shared `ConstellationDrawing` component at 0, 5, 10, 50 and 100 points via a temporary preview, rendered and inspected, then removed: 0 showed nothing, 5 showed a small lit fragment, 10 showed slightly more, 50 showed roughly half the shape, 100 showed the complete constellation, with no ghost/dotted outline at any point. The selection screen and My Sky's ambient background slots were re-confirmed unchanged (grepped for `revealsProgressively` across every `ConstellationDrawing` call site: exactly four opt in, matching what's documented below). No change to scoring, points, or data. Build succeeded; the full test suite was not re-run for this one-line fix, at the maintainer's instruction.
-- **Google Sign-In (2026-12-23 to 2026-12-24), not yet committed:** added as a second, fully parallel sign-in option alongside Sign in with Apple and guest mode, using the official GoogleSignIn-iOS SDK (v10.1.0). Apple and Google identities are deliberately never merged or linked, even for the same person signing in with both at different times — each is keyed by that provider's own stable, opaque user ID (`apple-<id>` / `google-<id>` in `Lamis/Persistence/AppIdentity.swift`), never by email, and Google's own email is never even requested (only the opaque user ID and first name). The button is a fully custom view (`Lamis/GoogleSignInButton.swift`) matching the Apple button's exact 280×56 pill shape, font and padding, using Google's own official logo asset and brand colors rather than the SDK's own button component. Covered by 5 new automated identity tests, all passing; full regression suite passing aside from the pre-existing failures tracked below. Tested on a device by the maintainer and confirmed working.
-- **Progressive constellation reveal (2026-12-23), committed to `app-store`, not yet in a TestFlight build:** Home, My Sky's focused constellation, Friends Sky and the Friends journey-card preview now reveal a constellation only as far as it's actually been earned. Previously, the faint dashed "ghost" outline of the whole shape was always drawn, with gold progress simply layered on top of it as points came in; that ghost outline is now hidden in those four places, so an unearned portion of the shape is invisible rather than dim. The star-selection screen (`Wahj/StarSelectionView.swift`'s own cards) and the friend star-choosing screen (`Mays/FriendChooseStarView.swift`) are **unchanged by design** — people still see a constellation's complete outline there before choosing it. Implementation: one new parameter on the shared `ConstellationDrawing` view, `revealsProgressively` (defaults to `false`), enabled only at the four call sites above (`Lujain/HomeConstellationCard.swift`; `Lujain/MySkyView.swift`'s focused/active drawing, not its small background constellation slots; `Mays/FriendsOrbitView.swift`; `Mays/friend.swift`'s journey card) — every other caller keeps the old behavior untouched. No change to scoring, point values, constellation requirements, saved progress, or the personal/shared data boundary: this is a rendering-only change over the same progress values already computed from the completion log. **Caveat recorded for later:** if a *locked* (not-yet-chosen) constellation were ever drawn through a `revealsProgressively: true` path, its outline would also be hidden rather than shown dotted-with-a-padlock as today — not an issue right now (none of the four wired call sites ever displays a locked constellation), but a future change reusing this flag elsewhere should make that choice deliberately, not by accident. Build succeeded. Full suite: **368 of 372 passing** — the three pre-existing failures already tracked below (two `ReminderSchedulingTests`, one `Phase4VisualTests.habitsLeftWording`), plus one further failure (`ReminderPresenterIsolationTests`, an unrelated push-notification actor-isolation test) that passed when re-run on its own immediately after, consistent with a timing-sensitive flake rather than a regression from this change. The suite is **not** fully green; nothing here was re-verified against a from-scratch clean baseline.
-- **My Sky overview spacing (2026-12-23), committed to `app-store`, not yet in a TestFlight build:** on the My Sky overview map, the 13 non-selected constellations' small badges (`backgroundSlots(in:)`, `Lujain/MySkyView.swift`) sat at fixed positions that, for several neighbors — the top row especially, and both side pairs — were closer together than the 92pt-wide badges themselves, so they visually touched or overlapped. Positions are nudged apart within the same regions as before (wider top row, offset side pairs); no constellation's own star shape, point data or index changed, only where its overview badge sits. Confirmed with before/after preview renders and the full test suite (364/367 passing; of the 3 failures, 2 are the already-documented `ReminderSchedulingTests` failures above, and the third — `Phase4VisualTests.habitsLeftWording`, an Arabic-numeral formatting mismatch — shares no code path with this change and is judged very likely pre-existing, though not independently re-verified against a clean baseline this round).
-- **1.0.3 (24), in TestFlight, not yet public:** fixes a real-device regression in 1.0.3 (23) found the same day it was uploaded: creating a journey or accepting an invite ("Choose Your Star" → send invite, and opening an invite link) failed with **CKError 12 (invalidArguments)**. Root cause: `journeyRecord()` (`Shared/SharedJourneys.swift`) wrote the new `deleted` field (added in (23) for مدار الأصدقاء's group-wide delete) unconditionally on every Journey record it builds — including brand-new ones from `createJourney` and `accept()`, not only from the actual delete path — and CloudKit Production's schema doesn't have that field promoted from Development yet (a manual step in the CloudKit Dashboard, not something achievable from code). Existing journeys and their invite links kept working because accepting/reading them doesn't rewrite the Journey record. Fix: the field is now only written when a journey is actually marked deleted (`if journey.deleted { record["deleted"] = true }`); a missing key already reads back as `false`, so creation and acceptance no longer depend on the field at all, and group-wide delete still works once the schema is promoted. A source-scan regression test (`WahjTests/JourneyActiveLimitTests.swift`) guards against writing the field unconditionally again. The four-active-journey limit, scoring and existing CloudKit data are unchanged; no production data was reset or migrated. Build (23) was not removed from App Store Connect; neither build has been submitted for App Review.
-- **1.0.3 (23), in TestFlight, not yet public:** مدار الأصدقاء (Friends Orbit) — tap the constellation preview already on the Friends screen (a one-time hint introduces it) to open a dedicated sky showing every shared journey as its own star, never personal My Sky data. Reuses My Sky's real components rather than approximating them: the same pinch-zoom/pan camera and recenter button (extracted into `Lamis/SkyCamera.swift` so both skies navigate identically without sharing state), the same `DistantStars`/shooting-star layer, and the same two-ring `OrbitRings` orbit around the selected star. Selecting a star brings it toward the top of the screen (clear of the information panel) and shows its owner, habit, participants and progress, with the existing "View Journey", leave and owner-only delete actions unchanged. Also in this build: the constellation-completion message now uses winking Najima instead of a generic star icon; Al-Nathra's seven points are joined with one continuous curved line (its point positions and the other thirteen constellations are unchanged); Al-Shi'ra Al-Yamaniyyah's pair is spaced slightly further apart for a more graceful curve, keeping its small two-star identity. Scoring, the 100-point completion target, the four-active-journey limit and CloudKit progress data are unchanged. Build archived and uploaded to App Store Connect from this Mac after the maintainer tested it on her iPhone; not yet submitted for App Review.
-- **1.0.2 (22), in TestFlight testing, not yet public:** personal "My Sky" points and the shared journey star are now independent in the scoring data itself, not only on screen — completing a shared habit no longer adds points to the completing member's personal star (`isShared` flag on the completion record, `SharedStarScore` was already correctly isolated). Friends page gets a completion checkmark reusing Home's exact completion path. Choose Your Star: only the chosen constellation shows unlocked, switching to a different star is blocked once it has any progress, and looking at other stars now only previews them until confirmed. Several Arabic gender fixes (a regression in the onboarding flow, hardcoded-masculine gaps, places that assumed a friend's gender). Add Habit top spacing and My Sky's small constellation points adjusted. Needed its own version: 1.0.1 is already the approved/published version and Apple's export rejected a new build under it ("the train version '1.0.1' is closed for new build submissions"). See [What each build added](#what-each-build-added) for the full technical changelog and exact test results. Historical completions, point totals and the shared-scoring rules (including deductions staying off) are unchanged by any of this.
+- **Guest mode could see a signed-in account's Friends journeys — fixed (2026-12-24), not yet committed.** Real, confirmed privacy issue, found by the maintainer testing on her own iPhone:
+
+  <details><summary>Details</summary>
+
+  after signing out and continuing as a guest, Friends still showed journeys belonging to the account she'd just signed out of. Root cause: Friends/CloudKit activation (`JourneyService.activate`, `Shared/SharedJourneys.swift`) has always followed the device's iCloud account, not Wahj's own signed-in identity — `ContentView.openIdentity()` called `friendsAccountCheck.check()` for any signed-in Wahj state, including guest, with no check for whether the identity was an actual Apple/Google account. Fix: `openIdentity()` (`Wahj/ContentView.swift`) now guards on `AppIdentity.isAccountOwner(owner)` before ever activating Friends; for a guest it instead calls `journeyService.activate(account: nil, ...)`, which also clears any journeys already loaded from a previous real account, so switching into guest mode never leaves stale Friends data on screen. Personal habit data (habits, completions, points, constellations, profile) was never affected by this — it's partitioned by the Wahj-level owner string already, confirmed separately. Covered by a new source-scan test (`GuestIdentityIsolationTests.guestNeverActivatesFriends`). **Not device-tested yet by the maintainer** — this needs her own verification (sign out, continue as guest, confirm Friends shows nothing) before it can be considered closed.
+
+  </details>
+
+- **Delete Account was reachable from guest mode — fixed (2026-12-24), not yet committed.** Found during the same investigation: the Delete Account button was only disabled when `accountID == nil`, but guest mode's owner is the non-nil string `"local"`, so the button was enabled and tappable for a guest.
+
+  <details><summary>Details</summary>
+
+  Because of the issue above, `AccountDeletion.deleteAccount`'s Friends-deletion step (`deleteMyFriendsData()`) acts on whatever CloudKit journeys are currently active for the device's iCloud account rather than on the passed-in owner, so a guest confirming this dialog could delete a real account's Friends/CloudKit data (zones and public invite records) while leaving that account's Apple/Google sign-in and personal habit data untouched (Apple token revocation is itself correctly gated on an `apple-` owner prefix, and personal-data deletion is correctly filtered by owner — both confirmed by reading the code directly). **The maintainer reported she triggered this while testing; her Friends journeys were very likely deleted from CloudKit as a result — this has not been independently verified, and nothing further was done to check or recover it, per her explicit instruction not to perform more live CloudKit operations while investigating.** Fix, in two places so a UI mistake alone can't cause this again: the Delete Account button (`Wahj/AccountMenu.swift`) is now only shown at all when signed in with a real account, and `AccountDeletion.deleteAccount` (`Lamis/AccountDeletion.swift`) itself now refuses to run for any owner that isn't `AppIdentity.isAccountOwner` (a new `AccountDeletionError.notAnAccount` case), so the safety doesn't depend on the UI remembering to check. Covered by a new behavioral test (`AccountDeletionTests.guestOrAnyNonAccountOwnerIsRefused`, checked against `"local"`, a legacy `"icloud-"` owner and an empty string) and a source-scan test (`GuestIdentityIsolationTests.deleteAccountIsNotShownForAGuest`).
+
+  </details>
+
+- **Friends empty-state background now matches Home (2026-12-24), not yet committed.** The zero-journey Friends screen (`FriendsScreen`, `Zaha/HabitScreens.swift`) used a plain flat-color background (`AppBackground`) instead of the decorated starfield every other main screen uses.
+
+  <details><summary>Details</summary>
+
+  Swapped to the same `StarryBackground()` Home uses, keeping its existing `.friendsStart` shooting-star lane; `StartHabitTogetherScreen` and every other screen still using `AppBackground` is untouched — only this one empty state changed. Confirmed with before/after preview renders in both light and dark appearance; content, mascot and layout unchanged.
+
+  </details>
+
+- **One WahjWidget prototype (2026-12-24), not yet committed.** A single `.systemSmall` home-screen widget — a progress snapshot showing today's habits done out of today's due count and the current streak, with Najima and the Khuzama palette, never a specific habit's name or any Friends/journey detail.
+
+  <details><summary>Details</summary>
+
+  New `WahjWidgetExtension` target and a new App Group (`group.com.Lamis-AlJabli.wahj`, entitlement added to both the app and the widget target) carry a small `WahjWidgetSnapshot` (`Shared/WidgetSnapshot.swift`, duplicated byte-for-byte in the widget target since it can't see the app target's sources) that `HabitStore.recompute()` writes whenever real progress changes, reusing its own already-computed `appStreak`/`constellationPoints` rather than duplicating any habit-progress logic inside the widget. The widget calls `WidgetCenter.reloadTimelines` after each write but otherwise uses a `.never` timeline policy — it does not promise live updates, and refreshes remain subject to iOS's own widget refresh budget. Handles no-data and no-habits-due-today gracefully (never shows an invented "0/0"). Arabic and English both render correctly, including RTL layout and Arabic-Indic digits (digits are mapped explicitly, not left to ambient locale, after an early preview render showed exactly the same kind of locale-dependent digit mismatch already tracked under `Phase4VisualTests` below). This is a prototype only — one widget, one family, by explicit instruction; no additional widget states have been built, and none should be until this one is reviewed.
+
+  </details>
+
+- **Friends Sky rendering fix (2026-12-24), not yet committed:** the Friends Sky constellation drawing (`Mays/FriendsOrbitView.swift`) was missing `lightsAlongPath: true` on its `ConstellationDrawing` call, so low-point journeys (5-10 points, the common case for a journey with few completions) rendered as if nothing had been earned yet — the stepped, whole-edge-at-a-time formula it was using by default needs far more real points before anything lights, unlike the continuous along-the-path formula every other screen uses.
+
+  <details><summary>Details</summary>
+
+  Added `lightsAlongPath: true` alongside the `revealsProgressively: true` from the change below. Verified visually (not just by formula) using the actual shared `ConstellationDrawing` component at 0, 5, 10, 50 and 100 points via a temporary preview, rendered and inspected, then removed: 0 showed nothing, 5 showed a small lit fragment, 10 showed slightly more, 50 showed roughly half the shape, 100 showed the complete constellation, with no ghost/dotted outline at any point. The selection screen and My Sky's ambient background slots were re-confirmed unchanged (grepped for `revealsProgressively` across every `ConstellationDrawing` call site: exactly four opt in, matching what's documented below). No change to scoring, points, or data. Build succeeded; the full test suite was not re-run for this one-line fix, at the maintainer's instruction.
+
+  </details>
+
+- **Google Sign-In (2026-12-23 to 2026-12-24), not yet committed:** added as a second, fully parallel sign-in option alongside Sign in with Apple and guest mode, using the official GoogleSignIn-iOS SDK (v10.1.0).
+
+  <details><summary>Details</summary>
+
+  Apple and Google identities are deliberately never merged or linked, even for the same person signing in with both at different times — each is keyed by that provider's own stable, opaque user ID (`apple-<id>` / `google-<id>` in `Lamis/Persistence/AppIdentity.swift`), never by email, and Google's own email is never even requested (only the opaque user ID and first name). The button is a fully custom view (`Lamis/GoogleSignInButton.swift`) matching the Apple button's exact 280×56 pill shape, font and padding, using Google's own official logo asset and brand colors rather than the SDK's own button component. Covered by 5 new automated identity tests, all passing; full regression suite passing aside from the pre-existing failures tracked below. Tested on a device by the maintainer and confirmed working.
+
+  </details>
+
+- **Progressive constellation reveal (2026-12-23), committed to `app-store`, not yet in a TestFlight build:** Home, My Sky's focused constellation, Friends Sky and the Friends journey-card preview now reveal a constellation only as far as it's actually been earned.
+
+  <details><summary>Details</summary>
+
+  Previously, the faint dashed "ghost" outline of the whole shape was always drawn, with gold progress simply layered on top of it as points came in; that ghost outline is now hidden in those four places, so an unearned portion of the shape is invisible rather than dim. The star-selection screen (`Wahj/StarSelectionView.swift`'s own cards) and the friend star-choosing screen (`Mays/FriendChooseStarView.swift`) are **unchanged by design** — people still see a constellation's complete outline there before choosing it. Implementation: one new parameter on the shared `ConstellationDrawing` view, `revealsProgressively` (defaults to `false`), enabled only at the four call sites above (`Lujain/HomeConstellationCard.swift`; `Lujain/MySkyView.swift`'s focused/active drawing, not its small background constellation slots; `Mays/FriendsOrbitView.swift`; `Mays/friend.swift`'s journey card) — every other caller keeps the old behavior untouched. No change to scoring, point values, constellation requirements, saved progress, or the personal/shared data boundary: this is a rendering-only change over the same progress values already computed from the completion log. **Caveat recorded for later:** if a *locked* (not-yet-chosen) constellation were ever drawn through a `revealsProgressively: true` path, its outline would also be hidden rather than shown dotted-with-a-padlock as today — not an issue right now (none of the four wired call sites ever displays a locked constellation), but a future change reusing this flag elsewhere should make that choice deliberately, not by accident. Build succeeded. Full suite: **368 of 372 passing** — the three pre-existing failures already tracked below (two `ReminderSchedulingTests`, one `Phase4VisualTests.habitsLeftWording`), plus one further failure (`ReminderPresenterIsolationTests`, an unrelated push-notification actor-isolation test) that passed when re-run on its own immediately after, consistent with a timing-sensitive flake rather than a regression from this change. The suite is **not** fully green; nothing here was re-verified against a from-scratch clean baseline.
+
+  </details>
+
+- **My Sky overview spacing (2026-12-23), committed to `app-store`, not yet in a TestFlight build:** on the My Sky overview map, the 13 non-selected constellations' small badges (`backgroundSlots(in:)`, `Lujain/MySkyView.swift`) sat at fixed positions that, for several neighbors — the top row especially, and both side pairs — were closer together than the 92pt-wide badges themselves, so they visually touched or overlapped.
+
+  <details><summary>Details</summary>
+
+  Positions are nudged apart within the same regions as before (wider top row, offset side pairs); no constellation's own star shape, point data or index changed, only where its overview badge sits. Confirmed with before/after preview renders and the full test suite (364/367 passing; of the 3 failures, 2 are the already-documented `ReminderSchedulingTests` failures above, and the third — `Phase4VisualTests.habitsLeftWording`, an Arabic-numeral formatting mismatch — shares no code path with this change and is judged very likely pre-existing, though not independently re-verified against a clean baseline this round).
+
+  </details>
+
+- **1.0.3 (24), in TestFlight, not yet public:** fixes a real-device regression in 1.0.3 (23) found the same day it was uploaded:
+
+  <details><summary>Details</summary>
+
+  creating a journey or accepting an invite ("Choose Your Star" → send invite, and opening an invite link) failed with **CKError 12 (invalidArguments)**. Root cause: `journeyRecord()` (`Shared/SharedJourneys.swift`) wrote the new `deleted` field (added in (23) for مدار الأصدقاء's group-wide delete) unconditionally on every Journey record it builds — including brand-new ones from `createJourney` and `accept()`, not only from the actual delete path — and CloudKit Production's schema doesn't have that field promoted from Development yet (a manual step in the CloudKit Dashboard, not something achievable from code). Existing journeys and their invite links kept working because accepting/reading them doesn't rewrite the Journey record. Fix: the field is now only written when a journey is actually marked deleted (`if journey.deleted { record["deleted"] = true }`); a missing key already reads back as `false`, so creation and acceptance no longer depend on the field at all, and group-wide delete still works once the schema is promoted. A source-scan regression test (`WahjTests/JourneyActiveLimitTests.swift`) guards against writing the field unconditionally again. The four-active-journey limit, scoring and existing CloudKit data are unchanged; no production data was reset or migrated. Build (23) was not removed from App Store Connect; neither build has been submitted for App Review.
+
+  </details>
+
+- **1.0.3 (23), in TestFlight, not yet public:** مدار الأصدقاء (Friends Orbit) — tap the constellation preview already on the Friends screen (a one-time hint introduces it) to open a dedicated sky showing every shared journey as its own star, never personal My Sky data.
+
+  <details><summary>Details</summary>
+
+  Reuses My Sky's real components rather than approximating them: the same pinch-zoom/pan camera and recenter button (extracted into `Lamis/SkyCamera.swift` so both skies navigate identically without sharing state), the same `DistantStars`/shooting-star layer, and the same two-ring `OrbitRings` orbit around the selected star. Selecting a star brings it toward the top of the screen (clear of the information panel) and shows its owner, habit, participants and progress, with the existing "View Journey", leave and owner-only delete actions unchanged. Also in this build: the constellation-completion message now uses winking Najima instead of a generic star icon; Al-Nathra's seven points are joined with one continuous curved line (its point positions and the other thirteen constellations are unchanged); Al-Shi'ra Al-Yamaniyyah's pair is spaced slightly further apart for a more graceful curve, keeping its small two-star identity. Scoring, the 100-point completion target, the four-active-journey limit and CloudKit progress data are unchanged. Build archived and uploaded to App Store Connect from this Mac after the maintainer tested it on her iPhone; not yet submitted for App Review.
+
+  </details>
+
+- **1.0.2 (22), in TestFlight testing, not yet public:** personal "My Sky" points and the shared journey star are now independent in the scoring data itself, not only on screen — completing a shared habit no longer adds points to the completing member's personal star (`isShared` flag on the completion record, `SharedStarScore` was already correctly isolated).
+
+  <details><summary>Details</summary>
+
+  Friends page gets a completion checkmark reusing Home's exact completion path. Choose Your Star: only the chosen constellation shows unlocked, switching to a different star is blocked once it has any progress, and looking at other stars now only previews them until confirmed. Several Arabic gender fixes (a regression in the onboarding flow, hardcoded-masculine gaps, places that assumed a friend's gender). Add Habit top spacing and My Sky's small constellation points adjusted. Needed its own version: 1.0.1 is already the approved/published version and Apple's export rejected a new build under it ("the train version '1.0.1' is closed for new build submissions"). See [What each build added](#what-each-build-added) for the full technical changelog and exact test results. Historical completions, point totals and the shared-scoring rules (including deductions staying off) are unchanged by any of this.
+
+  </details>
+
 - **1.0.1 (21):** version bump only; same code as 1.0 (20).
 - **1.0 (20):** fixes for shared-habit deletion and the notification delegate, plus a regression suite proving duplicate encouragement stays prevented.
 - **1.0 (19):** general 9 AM and 8 PM greetings, one encouragement per friend per day, choice of the next constellation, My Habits polish and accessibility fixes.
@@ -210,7 +373,14 @@ Only the first list is planned work. The rest is ideas or deferred, with no comm
 - Check the new Friends checkmark and shared progress across two devices once it is released — same build on both phones, since Development and Production CloudKit environments can't see each other.
 - Fix the three failing `ReminderSchedulingTests` (priority still to be decided).
 - Look into the smaller known limitations when there is enough detail to act on them, starting with the deleted-habit report.
-- Decide whether to pursue real astronomical star positions for المرزم (Al-Mirzam, in Canis Major) and السماك (Al-Simak — likely Arcturus/Boötes, based on the existing custom shape's own "lancer" motif); researched, no coordinates implemented yet. الثريا already uses real Hipparcos positions.
+- Decide whether to pursue real astronomical star positions for المرزم (Al-Mirzam, in Canis Major) and السماك (Al-Simak — likely Arcturus/Boötes, based on the existing custom shape's own "lancer" motif); researched, no coordinates implemented yet.
+
+  <details><summary>Details</summary>
+
+  الثريا already uses real Hipparcos positions.
+
+  </details>
+
 - A full Saudi-colloquial copywriting pass on the remaining formal-sounding Arabic strings (proposed, not yet implemented; separate from this round's gender corrections).
 
 ### Ideas under consideration
@@ -232,7 +402,6 @@ Not approved and not scheduled.
   </tr>
 </table>
 
-
 ### Deferred
 
 - **Animated introduction before the login screen.** Postponed until after launch.
@@ -243,51 +412,132 @@ A broader set of product ideas and decisions from an extended discussion on 2026
 
 #### Next planned work
 
-**Adaptive widgets and Najima artwork.** The next major area after the current constellation-reveal work (above). The goal is for Wahj's widgets to respond to the person's actual situation instead of always showing the same static content. Six states are under discussion: (1) daily progress snapshot; (2) a gentle reminder when a habit is still waiting; (3) consistency/streak progress; (4) a more urgent, non-guilt-inducing reminder when a streak is at risk; (5) encouragement or a warm welcome back after an absence; (6) meaningful celebration. Duolingo widget screenshots were shared as **visual references only** — for the idea of changing states, mascot expressions, progress context and reminder urgency — not to be copied: Wahj's widgets must not reuse Duolingo's owl, identity, wording, or pressure-heavy approach. The design must stay recognizably Wahj: the existing purple/Khuzama/starlight-gold palette, existing Najima illustrations, existing typography.
+**Adaptive widgets and Najima artwork.** The next major area after the current constellation-reveal work (above).
 
-Division of work: a friend handles illustration (Najima poses and expressions, the celebration Najima, any further character assets); development handles widget backgrounds, gradients/shapes/decorative elements, text, progress indicators, streaks, reminders, layout/sizing/positioning, reuse of existing Najima assets, and whatever subtle visual effects iOS widgets actually support. **Existing static illustrations can be used now — none of the six states need to wait for new artwork.**
+<details><summary>Details</summary>
 
-**Najima's existing assets (inventoried 2026-12-24, read-only check against `Wahj/Assets.xcassets`):** exactly 5 image assets exist, all raster PNG, none vector: `starWink` (424×424, winking — by far the most-used expression, 10+ call sites including onboarding, the completion-celebration overlay, Friends Orbit's empty state), `starSleeping` (350×350, sleepy, used on the onboarding name step), `sad_star` (507×507, sad, used on the missed-habit view and the streak-restore sheet), `starCharacter` (366×366, the closest to a neutral/default pose, used as the default welcome image and for evening/nudge/streak notifications), and `starHalo` (780×1688, exists on disk but is **not referenced anywhere in the app today**). No celebration/party art (hat, horn, confetti, hearts) exists yet — the one celebration moment in the app today (`CelebrationOverlay`, `Lujain/MySkyView.swift`) draws its own procedural gold confetti dots in SwiftUI and places `starWink` at the center, it isn't illustrated. The shared `AnimatedStar` view (`Wahj/AnimatedStar.swift`) that displays all of these is already animated, continuously: a small drifting float, a ±4° tilt, and a breathing glow/scale pulse, all respecting Reduce Motion — so gentle floating, slight tilting and subtle scaling are already implemented and working today, not new work. Bouncing and cross-fading between expressions are not implemented yet but are straightforward SwiftUI additions using the same 5 existing static images — no new artwork required to try them. Complex body movement (e.g. waving, dancing) is not possible from a static illustration without new frames or rigged artwork, and should not be assumed.
+The goal is for Wahj's widgets to respond to the person's actual situation instead of always showing the same static content. Six states are under discussion: (1) daily progress snapshot; (2) a gentle reminder when a habit is still waiting; (3) consistency/streak progress; (4) a more urgent, non-guilt-inducing reminder when a streak is at risk; (5) encouragement or a warm welcome back after an absence; (6) meaningful celebration. Duolingo widget screenshots were shared as **visual references only** — for the idea of changing states, mascot expressions, progress context and reminder urgency — not to be copied: Wahj's widgets must not reuse Duolingo's owl, identity, wording, or pressure-heavy approach. The design must stay recognizably Wahj: the existing purple/Khuzama/starlight-gold palette, existing Najima illustrations, existing typography.
+
+</details>
+
+Division of work: a friend handles illustration (Najima poses and expressions, the celebration Najima, any further character assets); development handles widget backgrounds, gradients/shapes/decorative elements, text, progress indicators, streaks, reminders, layout/sizing/positioning, reuse of existing Najima assets, and whatever subtle visual effects iOS widgets actually support.
+
+<details><summary>Details</summary>
+
+**Existing static illustrations can be used now — none of the six states need to wait for new artwork.**
+
+</details>
+
+**Najima's existing assets (inventoried 2026-12-24, read-only check against `Wahj/Assets.xcassets`):** exactly 5 image assets exist, all raster PNG, none vector:
+
+<details><summary>Details</summary>
+
+`starWink` (424×424, winking — by far the most-used expression, 10+ call sites including onboarding, the completion-celebration overlay, Friends Orbit's empty state), `starSleeping` (350×350, sleepy, used on the onboarding name step), `sad_star` (507×507, sad, used on the missed-habit view and the streak-restore sheet), `starCharacter` (366×366, the closest to a neutral/default pose, used as the default welcome image and for evening/nudge/streak notifications), and `starHalo` (780×1688, exists on disk but is **not referenced anywhere in the app today**). No celebration/party art (hat, horn, confetti, hearts) exists yet — the one celebration moment in the app today (`CelebrationOverlay`, `Lujain/MySkyView.swift`) draws its own procedural gold confetti dots in SwiftUI and places `starWink` at the center, it isn't illustrated. The shared `AnimatedStar` view (`Wahj/AnimatedStar.swift`) that displays all of these is already animated, continuously: a small drifting float, a ±4° tilt, and a breathing glow/scale pulse, all respecting Reduce Motion — so gentle floating, slight tilting and subtle scaling are already implemented and working today, not new work. Bouncing and cross-fading between expressions are not implemented yet but are straightforward SwiftUI additions using the same 5 existing static images — no new artwork required to try them. Complex body movement (e.g. waving, dancing) is not possible from a static illustration without new frames or rigged artwork, and should not be assumed.
+
+</details>
 
 **Najima has no hands; none will be added just to imitate another mascot.** Whether more expressions or poses are needed is a decision for *after* the sketches are reviewed, not before. The celebration illustration a friend is working on (party hat, party horn, hearts, confetti) must still look recognizably like Najima.
 
 **Widget technical feasibility (investigated 2026-12-24, read-only — nothing built):**
 - **No WidgetKit extension target exists today** — confirmed by inspecting the project file directly; adding one means a brand-new app-extension target from scratch, not extending something partial.
-- **No App Group / shared container exists today** — no `com.apple.security.application-groups` entitlement anywhere, and no `UserDefaults` suite uses the `group.` prefix a widget would need. Personal habit data (SwiftData, synced through the private CloudKit database) lives only in the main app's own private sandbox container today, unreachable from a separate widget process as currently configured. A widget needs a new App Group ID, the entitlement added to both the main app and a new widget target, and a small, explicitly shared snapshot of just the data a widget needs (today's due/completed counts, current streak, constellation progress) — not the live SwiftData store itself, which would be a far larger, riskier change to the app's primary data path.
+- **No App Group / shared container exists today** — no `com.apple.security.application-groups` entitlement anywhere, and no `UserDefaults` suite uses the `group.` prefix a widget would need.
+
+  <details><summary>Details</summary>
+
+  Personal habit data (SwiftData, synced through the private CloudKit database) lives only in the main app's own private sandbox container today, unreachable from a separate widget process as currently configured. A widget needs a new App Group ID, the entitlement added to both the main app and a new widget target, and a small, explicitly shared snapshot of just the data a widget needs (today's due/completed counts, current streak, constellation progress) — not the live SwiftData store itself, which would be a far larger, riskier change to the app's primary data path.
+
+  </details>
+
 - The existing streak/"missed day"/points rules (`Shared/HabitProgress.swift`) are plain Foundation code with no UI dependency, so they're technically reusable by a widget's own timeline computation against that shared snapshot — the business rules don't need to be reinvented, only re-read from a smaller, shared copy of the data.
-- **Continuous animation (the AnimatedStar float/glow/tilt effect) does not run inside a widget as-is** — WidgetKit renders each timeline entry as a static snapshot; only transition animation between consecutive entries is supported, not perpetual looping motion. Each widget state would show Najima statically, not animated the way she is inside the app.
-- **Refresh timing is budget-limited by iOS**, not instant — realistic lag is minutes to hours depending on usage, battery and system throttling, not live/real-time. The "at risk" and "return after inactivity" states should be designed around that uncertainty, not a precise countdown.
+- **Continuous animation (the AnimatedStar float/glow/tilt effect) does not run inside a widget as-is** — WidgetKit renders each timeline entry as a static snapshot; only transition animation between consecutive entries is supported, not perpetual looping motion.
+
+  <details><summary>Details</summary>
+
+  Each widget state would show Najima statically, not animated the way she is inside the app.
+
+  </details>
+
+- **Refresh timing is budget-limited by iOS**, not instant — realistic lag is minutes to hours depending on usage, battery and system throttling, not live/real-time.
+
+  <details><summary>Details</summary>
+
+  The "at risk" and "return after inactivity" states should be designed around that uncertainty, not a precise countdown.
+
+  </details>
+
 - **No existing privacy precedent for hiding specific content outside the unlocked app** — today's notifications already show the exact habit name and streak count in plain text with no redaction, so a widget showing similarly specific detail would be consistent with current practice, not a new exposure; if different (more private) treatment is wanted specifically for widgets, that is a fresh decision to make, not something already settled.
-- All six widget states are technically feasible to build as static/snapshot experiences using only what exists today (existing palette, existing static Najima images, existing scoring rules) — illustration is not a blocker for starting. **One of the six — the progress snapshot — was built as a single `.systemSmall` prototype (2026-12-24, see Recent changes) to see an actual widget before deciding whether to pursue the rest: the new WidgetKit target, the new App Group, and the small shared data snapshot it needed are real and in place now, not just planned.** The other five states, any additional widget family (medium/large/lock screen), and any widget gallery/configuration are explicitly **not** built and not approved — only this one prototype exists, by direct instruction, pending review.
+- All six widget states are technically feasible to build as static/snapshot experiences using only what exists today (existing palette, existing static Najima images, existing scoring rules) — illustration is not a blocker for starting.
+
+  <details><summary>Details</summary>
+
+  **One of the six — the progress snapshot — was built as a single `.systemSmall` prototype (2026-12-24, see Recent changes) to see an actual widget before deciding whether to pursue the rest: the new WidgetKit target, the new App Group, and the small shared data snapshot it needed are real and in place now, not just planned.** The other five states, any additional widget family (medium/large/lock screen), and any widget gallery/configuration are explicitly **not** built and not approved — only this one prototype exists, by direct instruction, pending review.
+
+  </details>
 
 #### Ideas requiring sketches or product decisions
 
-- **Friends encouragement reaction.** Today, encouraging a friend mainly produces a checkmark. Explore replacing that plain confirmation with a meaningful Najima-based reaction or animation, so encouraging someone feels personal and alive. Separate from, and does not replace, the existing journey invitation card.
-- **Friends discovery and identity (reconsidered 2026-12-24 — deferred, not decided).** An earlier entry here said replacing the invite code with a username was decided; that is no longer accurate. On reflection, a username only makes sense as part of a larger social-discovery experience — finding someone and seeing an overview of their activity, Friends streaks, monthly badges and achievements — and that larger experience needs its own UX exploration, sketches and privacy decisions first, not a quiet swap of "code" for "username" under the same mechanism. **For now: invitation codes and invitation links are unchanged, and nothing about them should be touched.** An architecture investigation was carried out (read-only, no code written): usernames could technically reuse the exact atomic-create-if-absent pattern invite codes already use in CloudKit's public database (a new record type keyed by the lowercased username, same `.ifServerRecordUnchanged` save policy already proven for invites), with search requiring a new queryable index — a genuine CloudKit Dashboard schema change and Development-to-Production promotion, not a code-only change. **None of this is being built.** Do not create a public username directory, do not expose iCloud record names publicly, and do not make any CloudKit schema change or migration for usernames until the broader social-discovery experience is actually designed and approved. Duolingo's random-avatar system is explicitly not being copied; no decision has been made about profile pictures, friend lists, followers, or anything resembling a social network.
-- **Friends second card wording (Friends tab, zero-journey screen).** Three gendered Arabic/English wording options were proposed on 2026-12-23 for the "لكل عادة رحلتها" card's body text, deliberately without forcing the word "star" into it. **Not yet approved — the existing wording is unchanged in the app** until one option (or a further revision) is chosen.
+- **Friends encouragement reaction.** Today, encouraging a friend mainly produces a checkmark.
+
+  <details><summary>Details</summary>
+
+  Explore replacing that plain confirmation with a meaningful Najima-based reaction or animation, so encouraging someone feels personal and alive. Separate from, and does not replace, the existing journey invitation card.
+
+  </details>
+
+- **Friends discovery and identity (reconsidered 2026-12-24 — deferred, not decided).** An earlier entry here said replacing the invite code with a username was decided; that is no longer accurate.
+
+  <details><summary>Details</summary>
+
+  On reflection, a username only makes sense as part of a larger social-discovery experience — finding someone and seeing an overview of their activity, Friends streaks, monthly badges and achievements — and that larger experience needs its own UX exploration, sketches and privacy decisions first, not a quiet swap of "code" for "username" under the same mechanism. **For now: invitation codes and invitation links are unchanged, and nothing about them should be touched.** An architecture investigation was carried out (read-only, no code written): usernames could technically reuse the exact atomic-create-if-absent pattern invite codes already use in CloudKit's public database (a new record type keyed by the lowercased username, same `.ifServerRecordUnchanged` save policy already proven for invites), with search requiring a new queryable index — a genuine CloudKit Dashboard schema change and Development-to-Production promotion, not a code-only change. **None of this is being built.** Do not create a public username directory, do not expose iCloud record names publicly, and do not make any CloudKit schema change or migration for usernames until the broader social-discovery experience is actually designed and approved. Duolingo's random-avatar system is explicitly not being copied; no decision has been made about profile pictures, friend lists, followers, or anything resembling a social network.
+
+  </details>
+
+- **Friends second card wording (Friends tab, zero-journey screen).** Three gendered Arabic/English wording options were proposed on 2026-12-23 for the "لكل عادة رحلتها" card's body text, deliberately without forcing the word "star" into it.
+
+  <details><summary>Details</summary>
+
+  **Not yet approved — the existing wording is unchanged in the app** until one option (or a further revision) is chosen.
+
+  </details>
 
 #### Longer-term possibilities
 
-- **Notification preferences.** Per-category control instead of one global on/off switch, covering habit reminders, shared-journey updates, friend encouragement, and app announcements. Needs a carefully designed default experience and set of controls so it's meaningful without making it easy to accidentally disable everything useful. Habit reminders already have their own per-habit editing screen; this would not duplicate that. Any shared-journey notification wording must not imply that dismissing the notification cancels or ends the journey — dismissing a notification is just dismissing it.
-- **Help, feedback and onboarding entry point.** Contact Us/feedback already exists on the Wahj landing page; the website FAQ exists but needs updating (a content task, not code). Explore a friendly in-app help entry ("كيف نقدر نساعدك؟", gendered as "سمي، كيف نقدر نساعدك؟" / "What can we help you with?"), and how Najima could guide or support someone despite having no hands. The "swipe up to unlock your first streak" interaction is liked as inspiration, not something to copy outright — it needs original sketching adapted to Wahj.
-- **Onboarding changes for existing users.** Wahj is already published with existing users, so any future onboarding change must work for both: new users can receive updated onboarding; existing users must never be forced through onboarding again, and their existing accounts, habits, journeys and progress must never be disrupted. A safe, optional way to introduce new features to existing users needs its own design, and any rollout must be backwards-compatible and carefully tested before it ships.
+- **Notification preferences.** Per-category control instead of one global on/off switch, covering habit reminders, shared-journey updates, friend encouragement, and app announcements.
+
+  <details><summary>Details</summary>
+
+  Needs a carefully designed default experience and set of controls so it's meaningful without making it easy to accidentally disable everything useful. Habit reminders already have their own per-habit editing screen; this would not duplicate that. Any shared-journey notification wording must not imply that dismissing the notification cancels or ends the journey — dismissing a notification is just dismissing it.
+
+  </details>
+
+- **Help, feedback and onboarding entry point.** Contact Us/feedback already exists on the Wahj landing page; the website FAQ exists but needs updating (a content task, not code).
+
+  <details><summary>Details</summary>
+
+  Explore a friendly in-app help entry ("كيف نقدر نساعدك؟", gendered as "سمي، كيف نقدر نساعدك؟" / "What can we help you with?"), and how Najima could guide or support someone despite having no hands. The "swipe up to unlock your first streak" interaction is liked as inspiration, not something to copy outright — it needs original sketching adapted to Wahj.
+
+  </details>
+
+- **Onboarding changes for existing users.** Wahj is already published with existing users, so any future onboarding change must work for both:
+
+  <details><summary>Details</summary>
+
+  new users can receive updated onboarding; existing users must never be forced through onboarding again, and their existing accounts, habits, journeys and progress must never be disrupted. A safe, optional way to introduce new features to existing users needs its own design, and any rollout must be backwards-compatible and carefully tested before it ships.
+
+  </details>
 
 #### Decided, not open for reconsideration here
 
-- Authentication stays Sign in with Apple and Sign in with Google only — no separate password, no phone-number requirement. Neither provider's email is ever requested or stored (Apple's sign-in request only asks for the name; Google's only for its opaque user ID and first name) — the account menu shows which provider is signed in and the display name, not an email, so a returning user can still tell which account they used.
+- Authentication stays Sign in with Apple and Sign in with Google only — no separate password, no phone-number requirement.
+
+  <details><summary>Details</summary>
+
+  Neither provider's email is ever requested or stored (Apple's sign-in request only asks for the name; Google's only for its opaque user ID and first name) — the account menu shows which provider is signed in and the display name, not an email, so a returning user can still tell which account they used.
+
+  </details>
+
 - **No leaderboard** — decided against as not fitting Wahj's purpose.
 - No blind copying of Duolingo's social or gamification mechanics generally, beyond the specific, narrow visual/state inspiration noted above for widgets.
-
----
-
-## Development phases
-
-Ongoing and future work is tracked in dedicated phase folders under `docs/`, alongside the status already described above.
-
-| Phase | Focus | Status |
-|---|---|---|
-| [Phase 6 — Update 1](docs/phase-6-update-1/README.md) | The next App Store update after 1.0.1 (21): launch intro, widget work, the Friends backend move from CloudKit to Firebase/Firestore, and scoring/performance refinements. | In progress — see the phase page for what's implemented, in progress, and pending |
-| [Phase 7 — Update 2 & Wahj Pro](docs/phase-7-update-2-pro/README.md) | Planned scope for a future Update 2 and a future Wahj Pro subscription (Free/Pro feature split, pricing, implementation checklist). | Planning only — not started, not approved for implementation |
 
 ---
 
@@ -367,21 +617,61 @@ These records are kept from the earlier version of this README, written during t
 <details>
 <summary><b>Full descriptions, including the notification-tap crash analysis</b></summary>
 
-- **PARTIALLY ADDRESSED, device verification pending: the notification-tap crash from 1.0 (18).** A family member's device later produced the actual crash report (`Wahj-2026-12-18-185951.ips`, 1.0 (18)); symbolicated against that build's dSYM, the crashing thread sits inside `ReminderPresenter`'s `UNUserNotificationCenterDelegate` async thunk (`Lamis/HabitStore.swift`) while UIKit was doing a main-thread-only scene snapshot/state-restoration update on a cold launch. The delegate methods were `nonisolated async`, so the system could run them on a background cooperative-pool thread instead of the main actor — in 1.0 (20) they're `@MainActor`, removing that race; the decision logic each one makes is now also unit-tested (`WahjTests/ReminderPresenterIsolationTests.swift`). `UNNotification`/`UNNotificationResponse` have no public initializer, so the real delegate call can't be driven in a test; the fix still needs a real-device cold-launch check (ideally with Main Thread Checker) before this is called closed.
-- **FIXED, needs device regression: an account with no friends could still receive and be re-cheered by a journey it looked unrelated to.** Deleting a shared habit directly (My Habits swipe-delete) removed it locally but never left its CloudKit journey, so the person stayed an active member — and kept being cheered — for a journey Friends showed nothing of. `HabitStore.delete(_:)` now tells `JourneyService` to leave the journey when a shared habit is deleted; a refresh also leaves any active membership that's gone 10+ minutes without a linked local habit, to heal an account already stuck in this state (`Lamis/HabitStore.swift`, `Shared/SharedJourneys.swift`, `WahjTests/SharedHabitDeletionTests.swift`). This is one confirmed cause, not necessarily the only possible one.
-- **Duplicate-cheer prevention re-verified, no code change needed.** `JourneyService.cheer(_:in:)`'s existing per-day deterministic record name and `.ifServerRecordUnchanged` save policy were re-checked against a new dedicated regression suite (`WahjTests/EncourageDeduplicationTests.swift`): two near-simultaneous taps, a retry, and an uncoordinated second device all still collapse onto the same CloudKit record, so no second push is sent.
-- **Three pre-existing `ReminderSchedulingTests` failures, unrelated to the above.** Found while regression-testing the fixes above; both stem from the 1.0 (19) "merge a reminder into the greeting at the same minute" change, not from this round's changes: `eightRemindersEveryDayWithDistinctIdentifiers` gets 55 reminders instead of 56, because the plan's room-reservation step counts both morning *and* evening greetings due within 48 hours (not just mornings, despite its `soonMornings` name), reserving one more slot than intended for an 8×/day habit; `editingReplacesTheSchedule` gets 14 reminders instead of 21 because the edited schedule's third reminder lands at exactly 20:00, the fixed evening-greeting time, and is correctly merged into it by design — the test wasn't updated for that interaction. Confirmed pre-existing by running them against the code before this round's fixes (identical failures, same lines). Not fixed here, per scope.
+- **PARTIALLY ADDRESSED, device verification pending: the notification-tap crash from 1.0 (18).** A family member's device later produced the actual crash report (`Wahj-2026-12-18-185951.ips`, 1.0 (18)); symbolicated against that build's dSYM, the crashing thread sits inside `ReminderPresenter`'s `UNUserNotificationCenterDelegate` async thunk (`Lamis/HabitStore.swift`) while UIKit was doing a main-thread-only scene snapshot/state-restoration update on a cold launch.
+
+  <details><summary>Details</summary>
+
+  The delegate methods were `nonisolated async`, so the system could run them on a background cooperative-pool thread instead of the main actor — in 1.0 (20) they're `@MainActor`, removing that race; the decision logic each one makes is now also unit-tested (`WahjTests/ReminderPresenterIsolationTests.swift`). `UNNotification`/`UNNotificationResponse` have no public initializer, so the real delegate call can't be driven in a test; the fix still needs a real-device cold-launch check (ideally with Main Thread Checker) before this is called closed.
+
+  </details>
+
+- **FIXED, needs device regression: an account with no friends could still receive and be re-cheered by a journey it looked unrelated to.** Deleting a shared habit directly (My Habits swipe-delete) removed it locally but never left its CloudKit journey, so the person stayed an active member — and kept being cheered — for a journey Friends showed nothing of.
+
+  <details><summary>Details</summary>
+
+  `HabitStore.delete(_:)` now tells `JourneyService` to leave the journey when a shared habit is deleted; a refresh also leaves any active membership that's gone 10+ minutes without a linked local habit, to heal an account already stuck in this state (`Lamis/HabitStore.swift`, `Shared/SharedJourneys.swift`, `WahjTests/SharedHabitDeletionTests.swift`). This is one confirmed cause, not necessarily the only possible one.
+
+  </details>
+
+- **Duplicate-cheer prevention re-verified, no code change needed.** `JourneyService.cheer(_:in:)`'s existing per-day deterministic record name and `.ifServerRecordUnchanged` save policy were re-checked against a new dedicated regression suite (`WahjTests/EncourageDeduplicationTests.swift`):
+
+  <details><summary>Details</summary>
+
+  two near-simultaneous taps, a retry, and an uncoordinated second device all still collapse onto the same CloudKit record, so no second push is sent.
+
+  </details>
+
+- **Three pre-existing `ReminderSchedulingTests` failures, unrelated to the above.** Found while regression-testing the fixes above; both stem from the 1.0 (19) "merge a reminder into the greeting at the same minute" change, not from this round's changes:
+
+  <details><summary>Details</summary>
+
+  `eightRemindersEveryDayWithDistinctIdentifiers` gets 55 reminders instead of 56, because the plan's room-reservation step counts both morning *and* evening greetings due within 48 hours (not just mornings, despite its `soonMornings` name), reserving one more slot than intended for an 8×/day habit; `editingReplacesTheSchedule` gets 14 reminders instead of 21 because the edited schedule's third reminder lands at exactly 20:00, the fixed evening-greeting time, and is correctly merged into it by design — the test wasn't updated for that interaction. Confirmed pre-existing by running them against the code before this round's fixes (identical failures, same lines). Not fixed here, per scope.
+
+  </details>
 
 Low priority; none of the issues below blocks the release.
 
-- **Encouragement shows in general first when Wahj can't run.** Since 1.0 (16) iOS shows a general encouragement notification at once; Wahj replaces it with the detailed one (who, which habit) when iOS lets it run. When Wahj was swiped away, Background App Refresh is off or Low Power Mode is on, the detailed one appears only when Wahj is opened. Each friend can be encouraged once a day.
+- **Encouragement shows in general first when Wahj can't run.** Since 1.0 (16) iOS shows a general encouragement notification at once; Wahj replaces it with the detailed one (who, which habit) when iOS lets it run.
+
+  <details><summary>Details</summary>
+
+  When Wahj was swiped away, Background App Refresh is off or Low Power Mode is on, the detailed one appears only when Wahj is opened. Each friend can be encouraged once a day.
+
+  </details>
+
 - **In a journey of three, the third person briefly gets the general encouragement notification** when one friend encourages the other. Wahj removes it at its next refresh; only a notification service extension could stop iOS showing it (not planned for 1.0).
 - **The three-person limit is enforced by the app, not a server.** Builds before 1.0 (17) don't have it, so a tester on an older build can still join a full journey.
 - **A deleted habit reappeared on one device (Ghaida's).** It could not be reproduced on another device. The likely cause is an older copy of the data coming back from iCloud (for example from a second device). More details are needed before changing the code.
 - **Past journeys can be out of reach.** When every journey someone has has ended, Friends shows its introduction, which has no ⋯ menu, so the past journeys can't be opened there. Nothing is lost.
 - **A friend who deleted their account looks like they never joined.** If that happens before the other person opens Wahj, the journey shows as waiting for its first friend instead of ended.
 
-**For testers of 1.0 (20):** everyone testing Friends should be on 1.0 (20). It carries the two fixes above; please specifically try a cold launch (force-quit, then tap an encouragement notification) and report whether the crash still happens. 1.0 (19) stops a second encouragement to the same friend on the same day. 1.0 (17) is the first build with the three-person limit; journeys end when a friend had joined and no friend is still in it (since 1.0 (15)). A full-screen "you missed N habits" list means an older build (1.0 (16) or earlier); since 1.0 (17) a small card is shown instead.
+**For testers of 1.0 (20):** everyone testing Friends should be on 1.0 (20).
+
+<details><summary>Details</summary>
+
+It carries the two fixes above; please specifically try a cold launch (force-quit, then tap an encouragement notification) and report whether the crash still happens. 1.0 (19) stops a second encouragement to the same friend on the same day. 1.0 (17) is the first build with the three-person limit; journeys end when a friend had joined and no friend is still in it (since 1.0 (15)). A full-screen "you missed N habits" list means an older build (1.0 (16) or earlier); since 1.0 (17) a small card is shown instead.
+
+</details>
 
 ---
 
@@ -411,8 +701,22 @@ Implemented and covered by automated tests, waiting for the team's device checks
 
 **New in 1.0 (20)** (three new test files, all passing on a simulator; see [Known Issues](#known-issues-as-recorded) for full detail on each):
 
-- **Shared-habit deletion no longer orphans a journey membership.** Deleting a shared habit directly now leaves its journey in CloudKit too; a refresh also leaves any membership that's gone 10+ minutes without a linked local habit, healing an account already affected. `Lamis/HabitStore.swift`, `Shared/SharedJourneys.swift`, `WahjTests/SharedHabitDeletionTests.swift` (5 tests).
-- **`ReminderPresenter`'s notification delegate is now `@MainActor`**, closing the race with UIKit's state-restoration work identified from a symbolicated crash report; its decision logic is unit-tested. `Lamis/HabitStore.swift`, `WahjTests/ReminderPresenterIsolationTests.swift` (6 tests). Still needs a real-device cold-launch check before this is considered closed.
+- **Shared-habit deletion no longer orphans a journey membership.** Deleting a shared habit directly now leaves its journey in CloudKit too; a refresh also leaves any membership that's gone 10+ minutes without a linked local habit, healing an account already affected.
+
+  <details><summary>Details</summary>
+
+  `Lamis/HabitStore.swift`, `Shared/SharedJourneys.swift`, `WahjTests/SharedHabitDeletionTests.swift` (5 tests).
+
+  </details>
+
+- **`ReminderPresenter`'s notification delegate is now `@MainActor`**, closing the race with UIKit's state-restoration work identified from a symbolicated crash report; its decision logic is unit-tested.
+
+  <details><summary>Details</summary>
+
+  `Lamis/HabitStore.swift`, `WahjTests/ReminderPresenterIsolationTests.swift` (6 tests). Still needs a real-device cold-launch check before this is considered closed.
+
+  </details>
+
 - **Duplicate-cheer prevention re-verified** with a dedicated regression suite covering near-simultaneous taps, a retry and a second-device-equivalent attempt; no production change was needed. `WahjTests/EncourageDeduplicationTests.swift` (6 tests).
 - **Three pre-existing `ReminderSchedulingTests` failures found and root-caused** while regression-testing the above; not fixed (out of this round's scope — see [Known Issues](#known-issues-as-recorded)).
 
@@ -452,19 +756,9 @@ Implemented and covered by automated tests, waiting for the team's device checks
 
 ---
 
-## Building Wahj
+## How Wahj is built
 
-### Getting started
-
-**Requirements:** a current version of Xcode and an iPhone, iPad or simulator running iOS 17.0 or later. iCloud sync and Friends need a device (or simulator) signed in to iCloud. Signing needs an Apple Developer team with the iCloud, Sign in with Apple and Associated Domains capabilities.
-
-```bash
-git clone https://github.com/Lamisfaljabli/wahj.git
-cd wahj
-git checkout app-store
-```
-
-Open `Wahj.xcodeproj` in Xcode, select a simulator or connected device, and press **Cmd + R**. Run the tests with **Cmd + U**, with a simulator as the run destination.
+### Branches
 
 > **Branches.** `app-store` is the published App Store version. `main` and the `integration/*` branches hold the original Apple Developer Academy project and are kept separate.
 

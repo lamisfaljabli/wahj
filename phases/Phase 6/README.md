@@ -1,6 +1,21 @@
+<a id="top"></a>
+
+<p align="center">
+
+[![← Home](https://img.shields.io/badge/%E2%86%90_Home-33203F?style=for-the-badge)](../../README.md) [![← Phase 5](https://img.shields.io/badge/%E2%86%90_Phase_5-5A3670?style=for-the-badge)](../Phase%205/README.md) [![Phase 7 →](https://img.shields.io/badge/Phase_7_%E2%86%92-5A3670?style=for-the-badge)](../Phase%207/README.md)
+
+</p>
+
 # Phase 6 — Update 1
 
-> **Snapshot, not a finished record.** This page describes the actual state of Update 1 as read from the repository on **31 December 2026**, on branch `app-store`. A large share of Update 1 is still **uncommitted, untested on a device, and under active development in another session** at the time of writing. Nothing here should be read as "done" unless it says so explicitly. Update this page only when work genuinely changes state — don't mark something complete to make the page look finished.
+| | |
+|---|---|
+| **Goal** | New launch intro, Friends moved from CloudKit to Firebase, widget expansion, scoring/performance refinements |
+| **Dates** | From 31 Dec 2026 · code-complete and committed 2 Jan 2027 |
+| **Status** | Code-complete, committed to `app-store`; device verification in progress; not yet submitted for App Review |
+| **Outcome** | Not yet released — see [Release tasks still open](#release-tasks-still-open-for-update-1) below |
+
+> **Running log, not a finished record.** This page accumulates dated entries as work happens — the earliest entries describe an in-progress, uncommitted state; later entries (2 January 2027 onward) describe what was actually committed and tested. Read entries in order and trust the latest one for current status. Update this page only when work genuinely changes state — don't mark something complete to make the page look finished.
 
 ## What Update 1 is
 
@@ -152,3 +167,13 @@ Work done today, on top of the 1 January state above (all in the working tree on
 This page was compiled by reading `git status`, file diffs, and test file contents directly (no `xcodebuild`, no simulator, no test execution) because another coding session was actively modifying these same files at the time of writing. Re-verify against the actual repository state before treating anything above as still accurate, especially if time has passed since 31 December 2026 / 1 January 2027.
 
 The 2 January 2027 section above was compiled differently: it reflects real work done and tested (builds, targeted test runs, `RenderPreview` checks) in the active session itself, plus verbatim physical-device feedback from the maintainer — not a read-only static review.
+
+<p align="right"><a href="#top">↑ Back to top</a></p>
+
+---
+
+<p align="center">
+
+[![← Home](https://img.shields.io/badge/%E2%86%90_Home-33203F?style=for-the-badge)](../../README.md) [![← Phase 5](https://img.shields.io/badge/%E2%86%90_Phase_5-5A3670?style=for-the-badge)](../Phase%205/README.md) [![Phase 7 →](https://img.shields.io/badge/Phase_7_%E2%86%92-5A3670?style=for-the-badge)](../Phase%207/README.md)
+
+</p>
