@@ -28,9 +28,10 @@ Miss a day and your star waits for you instead of going out.
 | **1. [The app](#overview)** | [Overview](#overview) · [Screenshots](#screenshots) · [Features](#features) · [Privacy](#privacy) · [Technology and architecture](#technology-and-architecture) |
 | **2. [Project status](#project-status)** | [Release](#release) · [Development progress](#development-progress) · [Open verification and known issues](#open-verification-and-known-issues) · [Recent changes](#recent-changes) |
 | **3. [Roadmap](#roadmap)** | [Planned](#planned-improvements) · [Ideas](#ideas-under-consideration) · [Deferred](#deferred) · [Future product direction](#future-product-direction) |
-| **4. [Release history and records](#release-history-and-records)** | [Build history](#build-history) · [Release checklist](#release-checklist-10) · [Readiness checklist](#app-store-readiness-checklist) · [Known issues](#known-issues-as-recorded) · [Completed work](#completed-work) · [Per-build changes](#what-each-build-added) |
-| **5. [Building Wahj](#building-wahj)** | [Getting started](#getting-started) · [Project structure](#project-structure) · [Design](#design) · [Release process](#release-process) |
-| **6. [Team](#team)** | [Original team](#original-team) · [Current development](#current-development) |
+| **4. [Development phases](#development-phases)** | [Phase 6 — Update 1](docs/phase-6-update-1/README.md) · [Phase 7 — Update 2 & Wahj Pro](docs/phase-7-update-2-pro/README.md) |
+| **5. [Release history and records](#release-history-and-records)** | [Build history](#build-history) · [Release checklist](#release-checklist-10) · [Readiness checklist](#app-store-readiness-checklist) · [Known issues](#known-issues-as-recorded) · [Completed work](#completed-work) · [Per-build changes](#what-each-build-added) |
+| **6. [Building Wahj](#building-wahj)** | [Getting started](#getting-started) · [Project structure](#project-structure) · [Design](#design) · [Release process](#release-process) |
+| **7. [Team](#team)** | [Original team](#original-team) · [Current development](#current-development) |
 
 ---
 
@@ -276,6 +277,17 @@ Division of work: a friend handles illustration (Najima poses and expressions, t
 - Authentication stays Sign in with Apple and Sign in with Google only — no separate password, no phone-number requirement. Neither provider's email is ever requested or stored (Apple's sign-in request only asks for the name; Google's only for its opaque user ID and first name) — the account menu shows which provider is signed in and the display name, not an email, so a returning user can still tell which account they used.
 - **No leaderboard** — decided against as not fitting Wahj's purpose.
 - No blind copying of Duolingo's social or gamification mechanics generally, beyond the specific, narrow visual/state inspiration noted above for widgets.
+
+---
+
+## Development phases
+
+Ongoing and future work is tracked in dedicated phase folders under `docs/`, alongside the status already described above.
+
+| Phase | Focus | Status |
+|---|---|---|
+| [Phase 6 — Update 1](docs/phase-6-update-1/README.md) | The next App Store update after 1.0.1 (21): launch intro, widget work, the Friends backend move from CloudKit to Firebase/Firestore, and scoring/performance refinements. | In progress — see the phase page for what's implemented, in progress, and pending |
+| [Phase 7 — Update 2 & Wahj Pro](docs/phase-7-update-2-pro/README.md) | Planned scope for a future Update 2 and a future Wahj Pro subscription (Free/Pro feature split, pricing, implementation checklist). | Planning only — not started, not approved for implementation |
 
 ---
 

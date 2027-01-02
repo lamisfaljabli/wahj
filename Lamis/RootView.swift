@@ -34,6 +34,16 @@ struct RootView: View {
     // greetings can come even before any habit has a reminder. Offered only once per device.
     @AppStorage("notificationExplanationOfferedAtStart", store: .standard) private var offeredAtStart = false
     @State private var isExplainingAtStart = false
+    // Update 1: the new Home Screen widgets, announced once per device — a plain acknowledgement
+    // alert only (no guide screen; the widgets themselves are unaffected either way).
+    @AppStorage("hasSeenWidgetsAnnouncement", store: .standard) private var hasSeenWidgetsAnnouncement = false
+    // `!introIsPlaying` alone isn't enough: right at the handoff into Home, there's a brief window
+    // where `.full` mode has been requested but LaunchIntroCoordinator hasn't flipped `isPlaying`
+    // true yet — confirmed on-device (console log: a "LaunchIntroHost" presentation conflicting
+    // with this very alert, logged ~1.6s into what should be the .full intro's 3.06s run). This
+    // flag only becomes true after a flat delay covering every mode's documented duration with
+    // margin (.full's own 3.06s is the longest), so the alert can never win that race again.
+    @State private var widgetsAnnouncementEligible = false
 
     var body: some View {
         ZStack {
@@ -56,8 +66,18 @@ struct RootView: View {
         // Its inset keeps My Star's buttons (no NavigationStack there) above it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !tabBarHidden {
-                BottomTabBar(selected: tabSelection)
-                    .popoverTip(TabsTip(), arrowEdge: .bottom)
+                // Never over the launch intro (Lamis/LaunchIntro.swift): same on-device-confirmed
+                // race as the alerts below (see `widgetsAnnouncementEligible`'s comment). Attaching
+                // the tip only once the intro has finished (rather than passing it an optional tip)
+                // keeps the iOS 17-compatible `popoverTip(_:arrowEdge:action:)` overload.
+                Group {
+                    if introIsPlaying {
+                        BottomTabBar(selected: tabSelection)
+                    } else {
+                        BottomTabBar(selected: tabSelection)
+                            .popoverTip(TabsTip(), arrowEdge: .bottom)
+                    }
+                }
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
                     .environment(\.layoutDirection, appLayoutDirection)
@@ -67,7 +87,9 @@ struct RootView: View {
         // After a missed day: a small centered card over the page and the tab bar (Lamis/StreakCard.swift),
         // once per miss; Home's streak opens it again while the monthly restore can be used.
         .overlay {
-            if store.missedSummary != nil || store.isStreakCardRequested {
+            // Held back while the launch intro is still playing (Lamis/LaunchIntro.swift) — it
+            // shouldn't compete with that overlay for the screen; shows as soon as the intro ends.
+            if (store.missedSummary != nil || store.isStreakCardRequested) && !introIsPlaying {
                 StreakCard(
                     canRestore: store.canRestoreStreak,
                     restoreDay: store.streakRestoreDay,
@@ -81,7 +103,7 @@ struct RootView: View {
         // dismissal: the same "start again, earlier points stay" restart My Habits' finished
         // section already offers later (HabitStore.restart), right at the moment it matters most.
         .alert("مبروك!", isPresented: Binding(
-            get: { store.justFinished != nil },
+            get: { store.justFinished != nil && !introIsPlaying },
             set: { if !$0 { store.justFinished = nil } }
         ), presenting: store.justFinished) { habit in
             Button(byGender(male: String(localized: "ابدأ رحلة جديدة"), female: String(localized: "ابدئي رحلة جديدة"))) {
@@ -122,16 +144,40 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(1))
             let status = await NotificationExplanation.currentStatus()
             offeredAtStart = true
-            if NotificationExplanation.shouldAsk(status: status, wantsNotifications: true,
-                                                 declined: NotificationExplanation.declined) {
-                isExplainingAtStart = true
-            }
+            guard NotificationExplanation.shouldAsk(status: status, wantsNotifications: true,
+                                                    declined: NotificationExplanation.declined) else { return }
+            // Never over the launch intro (Lamis/LaunchIntro.swift): same race already fixed for the
+            // streak card, the journey-finished alert and the widgets announcement below.
+            while introIsPlaying { try? await Task.sleep(for: .seconds(0.3)) }
+            isExplainingAtStart = true
         }
         // Existing users from before the choice existed: asked once, without restarting onboarding
-        // or touching any data; it closes as soon as they choose.
-        .sheet(isPresented: Binding(get: { gender.isEmpty && UserGender(rawValue: genderSavedInAccount) == nil },
+        // or touching any data; it closes as soon as they choose. Never over the launch intro,
+        // same race already fixed for the streak card, the journey-finished alert and the widgets
+        // announcement below.
+        .sheet(isPresented: Binding(get: { gender.isEmpty && UserGender(rawValue: genderSavedInAccount) == nil
+                                        && !introIsPlaying },
                                     set: { _ in })) {
             GenderPromptView()
+        }
+        // Shown once per device, only once the gender prompt above (an older, separate one-time
+        // sheet) is out of the way, and only once `widgetsAnnouncementEligible` flips true (the
+        // `.task` below) — `introIsPlaying` is kept as a second guard, but isn't sufficient on its
+        // own (see that flag's own comment). A native alert, not a custom screen — kept as small
+        // and plain as the name-edit alert (Wahj/AccountMenu.swift's "تغيير الاسم"), not a second
+        // onboarding moment. No guide, no navigation — just an acknowledgement (the widgets
+        // themselves are unaffected; this is purely the one-time announcement).
+        .task {
+            guard !widgetsAnnouncementEligible else { return }
+            try? await Task.sleep(for: .seconds(4))
+            widgetsAnnouncementEligible = true
+        }
+        .alert(String(localized: "الويدجت صار متاح!"), isPresented: Binding(
+            get: { !hasSeenWidgetsAnnouncement && widgetsAnnouncementEligible && !introIsPlaying
+                && (!gender.isEmpty || UserGender(rawValue: genderSavedInAccount) != nil) },
+            set: { if !$0 { hasSeenWidgetsAnnouncement = true } }
+        )) {
+            Button(String(localized: "تمام"), role: .cancel) {}
         }
         .onAppear {
             if gender.isEmpty, UserGender(rawValue: genderSavedInAccount) != nil {
@@ -169,6 +215,10 @@ struct RootView: View {
             }
         }
     }
+
+    // Whether the launch intro (Lamis/LaunchIntro.swift) is still on screen; read directly off the
+    // shared coordinator rather than through the environment, same as LaunchIntroHost itself does.
+    private var introIsPlaying: Bool { LaunchIntroCoordinator.shared.isPlaying }
 
     // The scroll room for the tab bar: its height plus a small gap, on the pages inside a
     // NavigationStack. Not on My Star, which gets the bar's inset directly, and none while

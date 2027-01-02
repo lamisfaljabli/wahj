@@ -39,15 +39,30 @@ struct InviteValidityTests {
     }
 
     // Source check: opening a code stops at the validity check before anything else is read,
-    // and cancelling deletes the public record instead of only marking it.
+    // and cancelling deletes the invite document instead of only marking it revoked.
     @Test func lookupChecksFirstAndCancellingDeletes() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("Shared/SharedJourneys.swift"), encoding: .utf8)
         let lookup = try #require(source.range(of: "func lookup(_ code: String)"))
         let gate = try #require(source.range(of: "InviteValidity.blocked(parsed)", range: lookup.upperBound..<source.endIndex))
-        let member = try #require(source.range(of: "isActiveMember(of: invite.journeyId)", range: lookup.upperBound..<source.endIndex))
+        let member = try #require(source.range(of: "isActiveMember(invite.journeyId)", range: lookup.upperBound..<source.endIndex))
         #expect(gate.lowerBound < member.lowerBound)
-        #expect(!source.contains("shared[\"revoked\"] = true"))
-        #expect(source.contains("removeOldPublicInvites(in: mineNow)"))
+        #expect(source.contains("FirestorePaths.invite(db, code).delete()"))
+    }
+
+    // Source check: sweepExpiredInvites() (not independently unit-testable — it calls the real
+    // Firestore SDK, same category as acceptTransaction/isFull) is actually wired into the
+    // periodic reconcile loop, filters with needsCleanup rather than its own ad hoc logic, and
+    // is best-effort (can never throw out of the loop over a transient failure on what is, at
+    // worst, a stale invite summary).
+    @Test func expiredInviteSweepIsWiredInAndBestEffort() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Shared/SharedJourneys.swift"), encoding: .utf8)
+        #expect(source.contains("await self.sweepExpiredInvites()"))
+        let sweep = try #require(source.range(of: "func sweepExpiredInvites()"))
+        let body = source[sweep.upperBound...]
+        #expect(body.contains("InviteValidity.needsCleanup"))
+        #expect(body.contains("try? await FirestorePaths.invites(db)") || source.contains("try? await FirestorePaths.invites(db)\n            .whereField"))
+        #expect(body.contains("try? await FirestorePaths.invite(db, invite.code).delete()"))
     }
 }

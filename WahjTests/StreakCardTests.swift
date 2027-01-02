@@ -63,8 +63,8 @@ struct StreakCardTests {
         store.restoreStreak()
 
         #expect(forgiven(store, on: daysAgo(1)) == Set(habits.map(\.id)))
-        #expect(!store.canUseSaver)                                 // this month's chance is used
-        #expect(!store.canRestoreStreak)                            // Home's streak is plain again
+        #expect(store.canUseSaver)                                  // one of two restores used, one left
+        #expect(!store.canRestoreStreak)                            // but nothing left missed to restore
         #expect(!store.isStreakCardRequested)
     }
 
@@ -86,7 +86,7 @@ struct StreakCardTests {
     // the card then shows that it was used, without the restore.
     @Test func homeReopensTheCardAfterContinueEvenWithoutARestoreLeft() throws {
         let (store, defaults, name) = store([habit("Read")]); defer { UserDefaults().removePersistentDomain(forName: name) }
-        defaults.set(Date.now, forKey: "lastStreakSaverDate")      // used earlier this month
+        defaults.set([Date.now, Date.now], forKey: "streakSaverMonthlyUses")   // both used earlier this month
         store.showNextMissed()
         try #require(store.missedSummary != nil)
         store.continueAfterMiss()
@@ -99,7 +99,7 @@ struct StreakCardTests {
 
     @Test func noRestoreOfferedOnceThisMonthsChanceIsUsed() {
         let (store, defaults, name) = store([habit("Read")]); defer { UserDefaults().removePersistentDomain(forName: name) }
-        defaults.set(Date.now, forKey: "lastStreakSaverDate")
+        defaults.set([Date.now, Date.now], forKey: "streakSaverMonthlyUses")   // both of this month's uses
         #expect(!store.canRestoreStreak)
         let before = store.log.forgiven.count
         store.restoreStreak()                                       // does nothing

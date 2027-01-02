@@ -1,0 +1,193 @@
+rules_version = '2';
+
+// Wahj — Friends (shared journeys), Phase 2 of the Firebase migration (2026-12-27).
+//
+// request.auth.uid is the Firebase UID from a verified Apple or Google Sign-In credential
+// exchange (see Lamis/FirebaseIdentity.swift) — never a client-supplied value. Only members can
+// read a journey. Each member writes only their own member document, their own completions, and
+// their own cheers (as sender). Nobody can add themselves to a journey except as its creator, or
+// with a valid (not expired, not revoked) invite. Only a journey's owner can mark it deleted; no
+// one can delete a journey document outright, matching how completions/history are kept even
+// after someone leaves.
+//
+// Capacity (3 members) and the active-journey limit (4) are NOT enforced here: Firestore rules
+// can't cheaply count a whole subcollection atomically without a Cloud Function (paid Blaze,
+// out of scope on Spark). They're enforced by the app instead — the same documented, pre-existing
+// limitation JourneyCapacity/JourneyActiveLimit already had under CloudKit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function journeyPath(jid) { return /databases/$(database)/documents/journeys/$(jid); }
+    function memberPath(jid, uid) { return /databases/$(database)/documents/journeys/$(jid)/members/$(uid); }
+    function isMember(jid) { return signedIn() && exists(memberPath(jid, request.auth.uid)); }
+    function isActiveMember(jid) {
+      return isMember(jid) && get(memberPath(jid, request.auth.uid)).data.active == true;
+    }
+    function isOwner(jid) {
+      return isMember(jid) && get(memberPath(jid, request.auth.uid)).data.role == 'owner';
+    }
+    function validInvite(code, jid) {
+      let invite = get(/databases/$(database)/documents/invites/$(code));
+      return invite.data.journeyId == jid
+        && invite.data.revoked == false
+        && invite.data.expiresAt > request.time;
+    }
+
+    // Each user's own list of journeys: drives which journeys their client listens to.
+    match /users/{uid}/journeys/{jid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && existsAfter(memberPath(jid, uid))
+        && request.resource.data.keys().hasOnly(['joinedAt']);
+    }
+
+    match /journeys/{jid} {
+      allow read: if isMember(jid);
+      // Created together with the creator's own member document (one batch).
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && existsAfter(memberPath(jid, request.auth.uid))
+        && request.resource.data.keys().hasOnly(['habitTitle', 'habitIcon', 'habitDays',
+                                                 'constellationIndex', 'createdBy', 'createdAt',
+                                                 'ownerUid'])
+        && request.resource.data.habitTitle is string
+        && request.resource.data.habitTitle.size() <= 100
+        && request.resource.data.constellationIndex is int
+        && request.resource.data.constellationIndex >= 0
+        // 2026-12-30: was `< 6`, left over from before the constellation set grew to 10 and then to
+        // 14 (Shared/HabitProgress.swift's own constellationCount) — journey creation silently
+        // failed with permission-denied for any of the 8 newer stars. Keep this in sync with
+        // constellationCount if it ever changes again.
+        && request.resource.data.constellationIndex < 14;
+      // Only the owner may mark it deleted, and only that one field; a habit's own details are
+      // never rewritten after creation (as before), and nobody can delete the document outright.
+      allow update: if isOwner(jid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted'])
+        && request.resource.data.deleted == true;
+      // Ownership-transfer mutex: lets the current owner repoint this single-valued field to
+      // exactly one existing member, in the same atomic batch as that member's promotion below
+      // (members/{uid}'s ownership-transfer clause requires ownerUid to equal its own uid after
+      // the commit). A scalar field can only hold one value post-commit, so this is what stops a
+      // malicious batch from promoting two different members to 'owner' at once — confirmed by a
+      // failing test before this field/clause existed (firebase/tests/ownership-transfer.rules.test.mjs,
+      // "SECURITY CHECK: the owner cannot promote TWO different members to owner in the same batch").
+      allow update: if isOwner(jid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid'])
+        && existsAfter(memberPath(jid, request.resource.data.ownerUid));
+      allow delete: if false;
+
+      match /members/{uid} {
+        // A user may read their own (maybe missing) member document, so accepting an invite can
+        // check "already a member" before joining.
+        allow read: if isMember(jid) || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['displayName', 'role', 'inviteCode',
+                                                   'streak', 'active', 'joinedAt'])
+          && request.resource.data.active == true
+          && request.resource.data.streak is int
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40
+          && (
+            (request.resource.data.role == 'owner'
+              && !exists(journeyPath(jid))
+              && getAfter(journeyPath(jid)).data.createdBy == uid)
+            ||
+            (request.resource.data.role == 'member'
+              && exists(journeyPath(jid))
+              && request.resource.data.inviteCode is string
+              && validInvite(request.resource.data.inviteCode, jid))
+          );
+        // Own streak, name, leaving (active + leftAt) or rejoining only; never role or invite.
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['streak', 'displayName', 'active', 'leftAt', 'inviteCode', 'joinedAt'])
+          && request.resource.data.streak is int
+          && request.resource.data.active is bool;
+        // Ownership transfer (account deletion only): the current owner may hand the 'owner'
+        // role to exactly one other existing, active member, changing only that field. Two
+        // conditions, both required, close two different gaps:
+        //  - !existsAfter(my own doc): the caller cannot promote a successor without, in the
+        //    exact same atomic commit, also giving up its own membership (no "promote without
+        //    leaving", and the old owner's doc being gone means no second transfer afterward).
+        //  - getAfter(journey).ownerUid == uid: the journey's single-valued ownerUid field can
+        //    only equal ONE candidate's uid after the commit, so at most one members/{uid} write
+        //    in the same batch can ever satisfy this — closing the gap the first condition alone
+        //    left open (a batch promoting TWO different members while removing the old owner's
+        //    doc used to pass both per-write checks independently; confirmed by a failing test
+        //    before this clause existed, see firebase/tests/ownership-transfer.rules.test.mjs,
+        //    "SECURITY CHECK: the owner cannot promote TWO different members to owner..."). The
+        //    caller must pair this write with journeys/{jid}'s own ownerUid-update rule in the
+        //    same batch. See Shared/SharedJourneys.swift's deleteMyFriendsData() for the one caller.
+        allow update: if isOwner(jid) && request.auth.uid != uid
+          && resource.data.role == 'member' && resource.data.active == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role == 'owner'
+          && !existsAfter(memberPath(jid, request.auth.uid))
+          && getAfter(journeyPath(jid)).data.ownerUid == uid;
+        // Leaving keeps the document (and the member's past completions/cheers).
+        allow delete: if signedIn() && request.auth.uid == uid;   // only for account deletion
+      }
+
+      // One document per member per day: uid_yyyy-MM-dd.
+      match /completions/{cid} {
+        allow read: if isMember(jid);
+        allow create: if isActiveMember(jid)
+          && request.resource.data.uid == request.auth.uid
+          && cid == request.auth.uid + '_' + request.resource.data.day
+          && request.resource.data.day is string
+          && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['uid', 'day', 'recordedAt']);
+        allow update: if isActiveMember(jid)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.day == resource.data.day
+          && request.resource.data.keys().hasOnly(['uid', 'day', 'recordedAt']);
+        allow delete: if isMember(jid) && resource.data.uid == request.auth.uid;
+      }
+
+      // One document per sender/recipient/day: yyyy-MM-dd_fromUid_toUid.
+      match /cheers/{cid} {
+        allow read: if isMember(jid);
+        allow create: if isActiveMember(jid)
+          && request.resource.data.from == request.auth.uid
+          && exists(memberPath(jid, request.resource.data.to))
+          && cid == request.resource.data.day + '_' + request.auth.uid + '_' + request.resource.data.to
+          && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['from', 'to', 'day', 'sentAt']);
+        // Never overwritten, by anyone, once created: the sender/recipient/day identity is
+        // baked into the document id and no legitimate flow ever updates a cheer (Shared/
+        // SharedJourneys.swift only ever `setData`s a new one inside a transaction that first
+        // checks it doesn't exist). A prior version of this rule let the original sender rewrite
+        // any field after create (from/to/day/sentAt all unconstrained on update), which broke
+        // that "permanent" guarantee and could be used to misattribute a cheer after the fact.
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.from == request.auth.uid;   // account deletion only
+      }
+    }
+
+    // Invites: random 20-character codes. Anyone signed in may read one invite by its exact code
+    // (to see the summary); nobody can list other people's.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.inviterUid == request.auth.uid;
+      allow create: if signedIn()
+        && code.matches('^[0-9A-HJKMNP-TV-Z]{20}$')
+        && request.resource.data.inviterUid == request.auth.uid
+        && isActiveMember(request.resource.data.journeyId)
+        && request.resource.data.revoked == false
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
+        && request.resource.data.keys().hasOnly(['journeyId', 'inviterUid', 'inviterName',
+                                                 'habitTitle', 'habitIcon', 'habitDays',
+                                                 'constellationIndex', 'createdAt',
+                                                 'expiresAt', 'revoked']);
+      allow update: if signedIn()
+        && resource.data.inviterUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked'])
+        && request.resource.data.revoked == true;
+      allow delete: if signedIn() && resource.data.inviterUid == request.auth.uid;   // account deletion only
+    }
+  }
+}

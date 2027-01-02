@@ -1,0 +1,14 @@
+{
+  "name": "wahj-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Security-rule tests for firebase/firestore.rules, run against the local Firestore emulator. Not part of the Wahj app build or any deploy; isolated from firebase/firebase.json on purpose.",
+  "scripts": {
+    "test": "firebase emulators:exec --project=wahj-rules-test --only firestore \"node --test --test-concurrency=1 cheers.rules.test.mjs ownership-transfer.rules.test.mjs invite-cleanup.rules.test.mjs ownerUid-compatibility.rules.test.mjs journey-creation.rules.test.mjs invite-acceptance.rules.test.mjs invite-after-journey-creation.rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1",
+    "firebase-tools": "^13.29.1"
+  }
+}

@@ -2,35 +2,27 @@
 //  FriendsNotificationsTests.swift
 //  WahjTests
 //
-//  Encouragement has its own visible push (shown by iOS even when Wahj is closed), handled
-//  together with the silent Friends push; a journey that ends tells the person why; and the
-//  Friends page keeps an ended journey on screen instead of switching to another one.
+//  A journey that ends tells the person why, and the Friends page keeps an ended journey on
+//  screen instead of switching to another one.
+//
+//  Phase 2 (2026-12-27): encouragement's CKSubscription-based visible push (shown by iOS even
+//  when Wahj was closed) and the iCloud silent push that woke Wahj for friends' changes are both
+//  gone now that Friends runs on Firestore (Spark/free plan has no server trigger for either
+//  without Cloud Functions/Blaze — see Shared/SharedJourneys.swift's header note). The tests for
+//  that machinery (JourneyService.cheersSubscription/friendsSubscription, FriendsSubscriptionSaves,
+//  CloudThrottle.isFriendsPush) are removed along with the code, not left testing something that
+//  no longer runs. What's still real — the one-banner-one-sound rule (CheerAlert) and the
+//  journey-ending wording — stays covered below.
 //
 
-import CloudKit
 import Foundation
 import Testing
 @testable import Wahj
 
 @MainActor
 struct FriendsNotificationsTests {
-    @Test func encouragementHasAVisiblePushLimitedToCheerRecords() throws {
-        let subscription = JourneyService.cheersSubscription()
-        #expect(subscription.subscriptionID == JourneyService.cheersSubscriptionID)
-        #expect(subscription.recordType == JourneyRecords.cheerType)       // not every Friends change
-        let info = try #require(subscription.notificationInfo)
-        // Visible: a title, text and sound make CloudKit send a high-priority alert. The text is
-        // finished in Wahj's language, not keys iOS would translate in the iPhone's language.
-        #expect(info.title == JourneyService.cheerPushText.title)
-        #expect(info.alertBody == JourneyService.cheerPushText.body)
-        #expect(info.titleLocalizationKey == nil && info.alertLocalizationKey == nil)
-        #expect(info.soundName == "default")
-        // And it still wakes Wahj (when iOS allows) to show the detailed notification.
-        #expect(info.shouldSendContentAvailable)
-    }
-
     @Test func pushTextKeysAreTheCatalogStrings() {
-        // The push text comes from these catalog strings, in Wahj's language.
+        // The local notification's text comes from these catalog strings, in Wahj's language.
         // In Arabic (the source language) the text is the key; the catalog has the English.
         #expect(JourneyService.cheerPushTitleKey == "وصلك تشجيع")
         #expect(!JourneyService.cheerPushText.title.isEmpty)
@@ -63,34 +55,8 @@ struct FriendsNotificationsTests {
                                     openedFromPushAt: now.addingTimeInterval(-3600), sentAt: now, now: now))
     }
 
-    @Test func generalPushesGoUnlessTheEncouragementMayBeMissing() {
-        // Replaced by the detailed one.
-        #expect(CheerAlert.removesGeneral(postedDetailed: true, friendZoneFailed: false))
-        #expect(CheerAlert.removesGeneral(postedDetailed: true, friendZoneFailed: true))
-        // Nothing for this person (a journey of three: one friend encouraged the other).
-        #expect(CheerAlert.removesGeneral(postedDetailed: false, friendZoneFailed: false))
-        // A friend's records didn't load: the encouragement may be there, so the general one stays.
-        #expect(!CheerAlert.removesGeneral(postedDetailed: false, friendZoneFailed: true))
-    }
-
-    @Test func switchingTheLanguageSavesTheEncouragementPushAgain() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        let first = saves.pending(for: "me", language: "ar", now: now)
-        saves.record(saved: Set(first), attempted: first, now: now)
-        #expect(saves.pending(for: "me", language: "ar", now: now).isEmpty)
-        // Only the encouragement push carries text; the silent one isn't sent again.
-        #expect(saves.pending(for: "me", language: "en", now: now) == [JourneyService.cheersSubscriptionID])
-    }
-
-    @Test func bothFriendsPushesRefreshFriends() {
-        #expect(CloudThrottle.isFriendsPush(subscriptionID: JourneyService.friendsSubscriptionID))
-        #expect(CloudThrottle.isFriendsPush(subscriptionID: JourneyService.cheersSubscriptionID))
-        #expect(!CloudThrottle.isFriendsPush(subscriptionID: "com.apple.coredata.cloudkit.private.subscription"))
-        #expect(!CloudThrottle.isFriendsPush(subscriptionID: nil))
-    }
-
     @Test func onlyTheEncouragementPushIsRecognisedAsOne() {
+        // Always false now: there is no remote encouragement push any more to recognise.
         #expect(!JourneyService.isCheersPush([:]))
         #expect(!JourneyService.isCheersPush(["aps": ["alert": "Reminder"]]))
     }
@@ -103,81 +69,6 @@ struct FriendsNotificationsTests {
         #expect(two.contains("Lolo") && two.contains("Ghaida"))
         #expect(!two.contains(" وGhaida"))                                  // no «و» glued to a name
         #expect(!JourneyService.journeyEndedText(habit: "", friends: []).isEmpty)
-    }
-
-    // MARK: Saving the subscriptions (each result checked, failed ones retried)
-
-    @Test func theSilentFriendsPushIsUnchanged() throws {
-        let subscription = JourneyService.friendsSubscription()
-        #expect(subscription.subscriptionID == JourneyService.friendsSubscriptionID)
-        #expect(subscription.recordType == nil)                              // every Friends change
-        let info = try #require(subscription.notificationInfo)
-        #expect(info.shouldSendContentAvailable)
-        #expect(info.alertLocalizationKey == nil && info.titleLocalizationKey == nil && info.soundName == nil)
-        #expect(JourneyService.subscription(id: JourneyService.cheersSubscriptionID).recordType == JourneyRecords.cheerType)
-    }
-
-    @Test func bothSubscriptionsAreSavedFirstThenNotAgain() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        let first = saves.pending(for: "me", now: now)
-        #expect(first == FriendsSubscriptionSaves.all)
-        saves.record(saved: Set(first), attempted: first, now: now)
-        #expect(saves.retryAfter == nil)
-        #expect(saves.pending(for: "me", now: now.addingTimeInterval(3600)).isEmpty)   // never re-sent
-    }
-
-    @Test func aRejectedEncouragementSubscriptionIsRetriedAloneLater() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        let first = saves.pending(for: "me", now: now)
-        // iCloud saved the silent one and rejected the encouragement one.
-        saves.record(saved: [JourneyService.friendsSubscriptionID], attempted: first, now: now)
-        #expect(saves.saved == [JourneyService.friendsSubscriptionID])
-        #expect(saves.pending(for: "me", now: now.addingTimeInterval(30)).isEmpty)      // waits first
-        #expect(saves.pending(for: "me", now: now.addingTimeInterval(61)) == [JourneyService.cheersSubscriptionID])
-    }
-
-    @Test func retriesWaitLongerEachTimeUpToHalfAnHour() {
-        var saves = FriendsSubscriptionSaves()
-        var now = Date()
-        var waits: [TimeInterval] = []
-        for _ in 0..<8 {
-            let pending = saves.pending(for: "me", now: now)
-            #expect(!pending.isEmpty)
-            saves.record(saved: [], attempted: pending, now: now)
-            let wait = saves.retryAfter!.timeIntervalSince(now)
-            waits.append(wait)
-            now = saves.retryAfter!.addingTimeInterval(1)
-        }
-        #expect(waits == [60, 120, 240, 480, 960, 1800, 1800, 1800])
-    }
-
-    @Test func iCloudsOwnWaitIsRespected() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        let pending = saves.pending(for: "me", now: now)
-        saves.record(saved: [], attempted: pending, now: now, serverWait: 300)     // HTTP 429: 5 minutes
-        #expect(saves.retryAfter == now.addingTimeInterval(300))
-    }
-
-    @Test func aSuccessfulRetryClearsTheWait() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        saves.record(saved: [JourneyService.friendsSubscriptionID], attempted: saves.pending(for: "me", now: now), now: now)
-        let later = now.addingTimeInterval(120)
-        let retry = saves.pending(for: "me", now: later)
-        saves.record(saved: Set(retry), attempted: retry, now: later)
-        #expect(saves.failures == 0 && saves.retryAfter == nil)
-        #expect(saves.pending(for: "me", now: later.addingTimeInterval(3600)).isEmpty)
-    }
-
-    @Test func anotherICloudAccountStartsOver() {
-        var saves = FriendsSubscriptionSaves()
-        let now = Date()
-        let first = saves.pending(for: "me", now: now)
-        saves.record(saved: Set(first), attempted: first, now: now)
-        #expect(saves.pending(for: "someone-else", now: now) == FriendsSubscriptionSaves.all)
     }
 
     // MARK: Journey-ending notification wording

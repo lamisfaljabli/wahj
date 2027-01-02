@@ -7,9 +7,9 @@
 //       (Lamis/AppleTokenRevocation.swift); if that fails or is cancelled, nothing is deleted.
 //       Until the revocation function is deployed this step is skipped, and the user is shown
 //       how to stop using Sign in with Apple for Wahj in iPhone Settings.
-//    1. Friends (CloudKit): the user's own journey zones (progress, invites,
-//       encouragement), the public invite and directory records they created, and their
-//       access to friends' journeys. Other members' own data is never touched.
+//    1. Friends (Firebase/Firestore): the user's own member documents, completions and cheers
+//       in every journey they're in, their own invites and their journey index. Other members'
+//       own data is never touched.
 //    2. Personal data (SwiftData, synced to the user's private iCloud): habits,
 //       completions, taps, streak-saver uses, forgiven days and profile, deleted record
 //       by record so the deletions reach iCloud too.
@@ -36,7 +36,7 @@ enum AccountDeletionError: LocalizedError {
         case .appleSignIn:
             return byGender(male: String(localized: "ما قدرنا نوقف تسجيل الدخول بـ Apple لوهج، فما انحذف شي. تأكد من الاتصال وحاول مرة ثانية."), female: String(localized: "ما قدرنا نوقف تسجيل الدخول بـ Apple لوهج، فما انحذف شي. تأكدي من الاتصال وحاولي مرة ثانية."))
         case .friends:
-            return byGender(male: String(localized: "ما قدرنا نحذف بيانات الأصدقاء من iCloud. تأكد من الاتصال وحاول مرة ثانية. ما انحذف شي من بياناتك الشخصية."), female: String(localized: "ما قدرنا نحذف بيانات الأصدقاء من iCloud. تأكدي من الاتصال وحاولي مرة ثانية. ما انحذف شي من بياناتك الشخصية."))
+            return byGender(male: String(localized: "ما قدرنا نحذف بيانات الأصدقاء. تأكد من الاتصال وحاول مرة ثانية. ما انحذف شي من بياناتك الشخصية."), female: String(localized: "ما قدرنا نحذف بيانات الأصدقاء. تأكدي من الاتصال وحاولي مرة ثانية. ما انحذف شي من بياناتك الشخصية."))
         case .personalData:
             return String(localized: "انحذفت بيانات الأصدقاء، لكن ما قدرنا نحذف عاداتك. حاول مرة ثانية.")
         }

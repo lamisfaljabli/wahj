@@ -141,23 +141,29 @@ struct WelcomeView: View {
     private var welcomeContent: some View {
         ScrollView {
             VStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("هلا! أنا نُجيمة")
-                        .font(.headline)
+                // Najima already introduced herself on the gender page seconds earlier
+                // (Wahj/OnboardingView.swift's genderPage) on a first run, so repeating the exact
+                // same two lines here read as the same thing twice. Only the replay from Settings
+                // (onFinishReplay != nil) skips that earlier page, so it still needs this intro.
+                if onFinishReplay != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("هلا! أنا نُجيمة")
+                            .font(.headline)
 
-                    Text("بساعدك على عاداتك كل يوم")
-                        .font(.subheadline)
+                        Text("بساعدك على عاداتك كل يوم")
+                            .font(.subheadline)
+                    }
+                    .foregroundStyle(secondary)
+                    .frame(
+                        maxWidth: .infinity,
+                        alignment: .leading
+                    )
+                    .padding(22)
+                    .background(
+                        AppTheme.field,
+                        in: RoundedRectangle(cornerRadius: 26)
+                    )
                 }
-                .foregroundStyle(secondary)
-                .frame(
-                    maxWidth: .infinity,
-                    alignment: .leading
-                )
-                .padding(22)
-                .background(
-                    AppTheme.field,
-                    in: RoundedRectangle(cornerRadius: 26)
-                )
 
                 // نُجيمة جوّا المدار: الحلقة تمر وراها وقدامها
                 StarOrbit {

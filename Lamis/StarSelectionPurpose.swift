@@ -15,7 +15,9 @@ enum StarSelectionPurpose {
     case onboarding
     case nextStar
 
-    enum MainAction: Equatable {
+    // nonisolated: a plain, no-associated-data enum, compared directly in tests (#expect's own
+    // macro-generated code runs in a nonisolated context).
+    nonisolated enum MainAction: Equatable {
         case addHabit   // opens Add Habit
         case done       // closes the screen; the chosen star is already saved
     }

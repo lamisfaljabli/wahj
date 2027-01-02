@@ -170,19 +170,29 @@ final class PersonalStore {
     private var seenHabitIDs: Set<UUID> = []
     private var seenCompletionKeys: Set<String> = []
 
-    static let schema = Schema([
+    // nonisolated: Schema and the container ID are plain, immutable, Sendable values read by
+    // `container`'s own init closure below, which (see its comment) must run off the main actor.
+    nonisolated static let schema = Schema([
         StoredHabit.self, StoredCompletion.self, StoredTap.self,
         StoredForgivenDay.self, StoredSaverUse.self, StoredMigration.self, StoredProfile.self
     ])
 
-    static let cloudContainerID = "iCloud.com.Lamis-AlJabli.wahj"
+    nonisolated static let cloudContainerID = "iCloud.com.Lamis-AlJabli.wahj"
 
     // Personal data syncs through the user's private iCloud database (CloudKit): the
     // Development environment for builds run from Xcode, Production for TestFlight and
     // App Store builds. If iCloud can't be used, the same store opens without sync, so
     // nothing on the device is lost.
     // nil only if the store can't be opened at all; HabitStore then uses the old storage.
-    static let container: ModelContainer? = {
+    // `nonisolated(unsafe)`: deliberately opts out of this class's @MainActor isolation so
+    // `prewarm()` below can trigger this lazy initializer from a background task — otherwise,
+    // even a call arriving via `await` would still run the actual CloudKit-container-setup work
+    // ON the main actor the first time anything touches `container` (a `nonisolated` function
+    // doesn't change WHERE a MainActor-isolated property's own init closure executes). Safe
+    // without the isolation check because: a `static let` is already thread-safe, exactly-once
+    // init, regardless of which thread first touches it (the language guarantees this), and
+    // `ModelContainer` is documented `Sendable` — built once, safely read from any actor after.
+    nonisolated static let container: ModelContainer? = {
         let synced = ModelConfiguration("WahjPersonal", schema: schema,
                                         cloudKitDatabase: .private(cloudContainerID))
         if let container = try? ModelContainer(for: schema, configurations: synced) {
@@ -194,8 +204,19 @@ final class PersonalStore {
         return try? ModelContainer(for: schema, configurations: local)
     }()
 
-    // Whether the store opened with iCloud sync.
-    private(set) static var isSyncing = false
+    // Pre-warms `container`'s lazy, thread-safe, exactly-once initializer as early as possible
+    // (WahjApp.init, off the main actor) so the cold-launch intro's critical first seconds don't
+    // compete with the CloudKit container setup it pays for on first touch. Everything after this
+    // (PersonalStore's own init, load/save) stays exactly as it was: @MainActor, using whatever
+    // container this produced (whether this call or a later main-actor one won the race to create
+    // it — the `static let` guarantees only one is ever built either way).
+    nonisolated static func prewarm() {
+        _ = container
+    }
+
+    // Whether the store opened with iCloud sync. `nonisolated(unsafe)`: written once, inside
+    // `container`'s own nonisolated init closure above — never written anywhere else.
+    nonisolated(unsafe) private(set) static var isSyncing = false
 
     // The last iCloud sync events (setup, import, export), for diagnostics and Settings.
     private(set) static var lastExport: (date: Date, succeeded: Bool)?
@@ -203,11 +224,16 @@ final class PersonalStore {
     private(set) static var lastSetup: (date: Date, succeeded: Bool)?
     // Logger is thread-safe (Sendable), so the CloudKit event observer can use it from any thread.
     nonisolated private static let cloudLog = Logger(subsystem: "com.Lamis-AlJabli.wahj", category: "icloud-sync")
-    private static var eventObserver: NSObjectProtocol?
+    // `nonisolated(unsafe)`: written once, inside `watchCloudEvents()` below, itself only ever
+    // called from `container`'s own nonisolated init closure.
+    nonisolated(unsafe) private static var eventObserver: NSObjectProtocol?
 
     // SwiftData syncs through NSPersistentCloudKitContainer, which reports each setup,
-    // import and export. Logged with types, results and error codes only (never data).
-    private static func watchCloudEvents() {
+    // import and export. Logged with types, results and error codes only (never data). Called
+    // from `container`'s own nonisolated init closure, so this must be nonisolated too — the
+    // observer's own callback below still explicitly hops back to the main actor to touch
+    // lastExport/lastImport/lastSetup, which stay MainActor-isolated like the rest of this class.
+    nonisolated private static func watchCloudEvents() {
         eventObserver = NotificationCenter.default.addObserver(
             forName: NSPersistentCloudKitContainer.eventChangedNotification, object: nil, queue: .main
         ) { note in
@@ -505,6 +531,148 @@ final class PersonalStore {
             .sorted().joined(separator: ",")
     }
 
+    // MARK: Background prefetch (2026-12-29 — the real remaining launch-intro stall)
+    //
+    // The pieces of `openPersonalStore` that actually scale with a real account's own data size
+    // (an empty/guest account never showed the stall; a real one with habit history always did):
+    // the migration check and `load()`'s own four fetches. Everything else in that function
+    // (profile reconciliation, the one-time migration import, observeCloudChanges) stays exactly
+    // as it was — untouched, still synchronous on the main actor, same as before this change.
+    //
+    // `PersonalStoreBackgroundReader` is a real `@ModelActor`: its own `modelContext` is a SEPARATE
+    // SwiftData context on the SAME shared, already-prewarmed `container`, usable from any actor.
+    // Every fetch below happens inside that actor and is immediately mapped into the plain,
+    // `Sendable` rows of `PersonalStorePrefetch` — a `StoredHabit`/`StoredCompletion`/etc. (a
+    // `@Model`, not `Sendable`) never itself crosses out of this actor. `load(keepingLocalFieldsFrom:
+    // prefetched:)` below does the exact same row-shaping work as the ordinary `load()` — on
+    // purpose kept as its own separate function rather than threaded through the existing one, so
+    // every other caller (reloadFromStore, tests) keeps calling the original, completely
+    // unmodified `load()`/`isMigrated`.
+    struct PersonalStorePrefetch: Sendable {
+        struct HabitRow: Sendable {
+            var id: UUID; var name: String; var icon: String; var days: [Int]
+            var reminderEnabled: Bool; var reminderTime: Date; var durationDays: Int; var dailyGoal: Int
+            var createdAt: Date?; var lastResolvedDate: Date?; var favorite: Bool?
+            var constellationIndex: Int?; var journeyStartDate: Date?; var baselineCompletedDays: Int?
+            var sharedJourneyID: String?
+        }
+        struct CompletionRow: Sendable {
+            var habitID: UUID; var day: String; var constellationIndex: Int
+            var recordedAt: Date; var isShared: Bool
+        }
+        struct TapRow: Sendable { var habitID: UUID; var amount: Int; var undone: Bool; var tappedAt: Date }
+        struct ForgivenRow: Sendable { var habitID: UUID; var day: String }
+
+        var isMigrated: Bool
+        var habits: [HabitRow]
+        var completions: [CompletionRow]
+        var todayTaps: [TapRow]
+        var forgiven: [ForgivenRow]
+    }
+
+    @ModelActor
+    actor BackgroundReader {
+        // `today` comes from the caller (DayKey.key(for:) is @MainActor-isolated) — cheap, pure
+        // string math, so computing it just before hopping into this actor changes nothing.
+        func prefetch(owner: String, today: String) -> PersonalStorePrefetch {
+
+            let migrated = !((try? modelContext.fetch(FetchDescriptor<StoredMigration>(
+                predicate: #Predicate<StoredMigration> { $0.owner == owner }))) ?? []).isEmpty
+
+            let habits = ((try? modelContext.fetch(FetchDescriptor<StoredHabit>(
+                predicate: #Predicate<StoredHabit> { $0.owner == owner },
+                sortBy: [SortDescriptor(\.order)]))) ?? []).map {
+                PersonalStorePrefetch.HabitRow(
+                    id: $0.id, name: $0.name, icon: $0.icon, days: $0.days,
+                    reminderEnabled: $0.reminderEnabled, reminderTime: $0.reminderTime,
+                    durationDays: $0.durationDays, dailyGoal: $0.dailyGoal, createdAt: $0.createdAt,
+                    lastResolvedDate: $0.lastResolvedDate, favorite: $0.favorite,
+                    constellationIndex: $0.constellationIndex, journeyStartDate: $0.journeyStartDate,
+                    baselineCompletedDays: $0.baselineCompletedDays, sharedJourneyID: $0.sharedJourneyID)
+            }
+
+            let completions = ((try? modelContext.fetch(FetchDescriptor<StoredCompletion>(
+                predicate: #Predicate<StoredCompletion> { $0.owner == owner }))) ?? []).map {
+                PersonalStorePrefetch.CompletionRow(
+                    habitID: $0.habitID, day: $0.day, constellationIndex: $0.constellationIndex,
+                    recordedAt: $0.recordedAt, isShared: $0.isShared)
+            }
+
+            let taps = ((try? modelContext.fetch(FetchDescriptor<StoredTap>(
+                predicate: #Predicate<StoredTap> { $0.owner == owner && $0.day == today }))) ?? []).map {
+                PersonalStorePrefetch.TapRow(habitID: $0.habitID, amount: $0.amount,
+                                            undone: $0.undone, tappedAt: $0.tappedAt)
+            }
+
+            let forgiven = ((try? modelContext.fetch(FetchDescriptor<StoredForgivenDay>(
+                predicate: #Predicate<StoredForgivenDay> { $0.owner == owner }))) ?? []).map {
+                PersonalStorePrefetch.ForgivenRow(habitID: $0.habitID, day: $0.day)
+            }
+
+            return PersonalStorePrefetch(isMigrated: migrated, habits: habits, completions: completions,
+                                         todayTaps: taps, forgiven: forgiven)
+        }
+    }
+
+    // Same merge logic as `load(keepingLocalFieldsFrom:)` below, sourced from a prefetch instead
+    // of this store's own `context`. Kept byte-for-byte parallel to that function on purpose —
+    // changing one without the other is exactly the kind of drift that would be easy to miss.
+    func load(keepingLocalFieldsFrom current: [Habit], prefetched: PersonalStorePrefetch) -> (habits: [Habit], log: HabitLog) {
+        let currentByID = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var counts: [UUID: Int] = [:]
+        for tap in prefetched.todayTaps where !tap.undone { counts[tap.habitID, default: 0] += tap.amount }
+        var lastTaps: [UUID: Date] = [:]
+        for tap in prefetched.todayTaps where !tap.undone {
+            lastTaps[tap.habitID] = max(lastTaps[tap.habitID] ?? .distantPast, tap.tappedAt)
+        }
+
+        let habits = prefetched.habits.map { stored -> Habit in
+            var habit = currentByID[stored.id] ?? Habit(
+                name: stored.name, icon: stored.icon, days: [], reminderEnabled: false,
+                reminderTime: stored.reminderTime, durationDays: stored.durationDays, dailyGoal: stored.dailyGoal)
+            habit.id = stored.id
+            habit.name = stored.name
+            habit.icon = stored.icon
+            habit.days = Set(stored.days)
+            habit.reminderEnabled = stored.reminderEnabled
+            habit.reminderTime = stored.reminderTime
+            habit.durationDays = stored.durationDays
+            habit.dailyGoal = stored.dailyGoal
+            habit.createdAt = stored.createdAt
+            habit.lastResolvedDate = stored.lastResolvedDate
+            habit.favorite = stored.favorite
+            habit.constellationIndex = stored.constellationIndex
+            habit.journeyStartDate = stored.journeyStartDate
+            habit.baselineCompletedDays = stored.baselineCompletedDays
+            habit.sharedJourneyID = stored.sharedJourneyID
+            habit.isDemo = nil
+            habit.todayCount = min(counts[stored.id] ?? 0, stored.dailyGoal)
+            if let last = lastTaps[stored.id] { habit.lastLogDate = last }
+            return habit
+        }
+
+        var log = HabitLog()
+        var seen = Set<String>()
+        for stored in prefetched.completions.sorted(by: { $0.recordedAt < $1.recordedAt }) {
+            let key = "\(stored.habitID)_\(stored.day)"
+            guard seen.insert(key).inserted else { continue }
+            log.records.append(CompletionRecord(habitID: stored.habitID, day: stored.day,
+                                                constellationIndex: stored.constellationIndex,
+                                                recordedAt: stored.recordedAt, isDemo: nil,
+                                                isShared: stored.isShared ? true : nil))
+        }
+        log.records.sort { ($0.day, $0.recordedAt) < ($1.day, $1.recordedAt) }
+        var forgivenSeen = Set<String>()
+        for stored in prefetched.forgiven {
+            if forgivenSeen.insert("\(stored.habitID)_\(stored.day)").inserted {
+                log.forgiven.append(ForgivenDay(habitID: stored.habitID, day: stored.day))
+            }
+        }
+        seenHabitIDs = Set(habits.map(\.id))
+        seenCompletionKeys = seen
+        return (habits, log)
+    }
+
     // MARK: Migration from the old storage
 
     var isMigrated: Bool {
@@ -527,7 +695,7 @@ final class PersonalStore {
                   todayCounts()[habit.id] == nil else { continue }
             context.insert(StoredTap(owner: owner, habitID: habit.id, day: today, amount: habit.todayCount))
         }
-        if let saverDate, !saverUsed(in: saverDate) {
+        if let saverDate, saverUses(in: saverDate) == 0 {
             context.insert(StoredSaverUse(owner: owner, month: Self.monthKey(saverDate), usedAt: saverDate))
         }
         guard commit() else { return false }
@@ -622,11 +790,12 @@ final class PersonalStore {
         return counts
     }
 
-    func saverUsed(in date: Date) -> Bool {
+    // How many restores this owner has already used in the calendar month containing `date`.
+    func saverUses(in date: Date) -> Int {
         let owner = self.owner
         let month = Self.monthKey(date)
-        return !fetch(FetchDescriptor<StoredSaverUse>(
-            predicate: #Predicate { $0.owner == owner && $0.month == month })).isEmpty
+        return fetch(FetchDescriptor<StoredSaverUse>(
+            predicate: #Predicate { $0.owner == owner && $0.month == month })).count
     }
 
     // MARK: Writing
@@ -634,6 +803,9 @@ final class PersonalStore {
     // Mirrors the habit list: updates by ID, adds new ones, removes deleted ones.
     // (Deleting a habit keeps its completions, so earned points stay.)
     func save(habits: [Habit]) {
+        #if DEBUG
+        habitSaveCallCount += 1
+        #endif
         let real = habits.filter { !$0.isDemoData }
         let stored = Dictionary(storedHabits().map { ($0.id, $0) }, uniquingKeysWith: { a, b in
             context.delete(b)   // an accidental duplicate of the same habit: keep one
@@ -728,8 +900,10 @@ final class PersonalStore {
         commit()
     }
 
-    func recordSaverUse() {
-        guard !saverUsed(in: .now) else { return }
+    // `limit` is the caller's current monthly allowance (free or Pro) — this store only ever
+    // counts and enforces it, never decides what it is.
+    func recordSaverUse(limit: Int) {
+        guard saverUses(in: .now) < limit else { return }
         context.insert(StoredSaverUse(owner: owner, month: Self.monthKey(.now), usedAt: .now))
         commit()
     }
@@ -824,6 +998,9 @@ final class PersonalStore {
     var failsSavesForTesting = false
     // Debug only: how many habit or completion saves failed (logged above).
     private(set) var saveFailures = 0
+    // Debug only: how many times save(habits:) actually ran — lets tests confirm one user
+    // action collapses to one commit instead of several redundant ones (HabitStore.batchingSaves).
+    var habitSaveCallCount = 0
     struct StoreFailureForTesting: Error {}
     #endif
 

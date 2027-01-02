@@ -19,6 +19,15 @@ import Testing
 import UserNotifications
 @testable import Wahj
 
+// `.serialized` (same fix and reasoning as GoogleAuthIdentityTests.swift): these tests share
+// one piece of global mutable state, `JourneyService.cheersPushOpenedAt`. `@MainActor` alone
+// doesn't stop Swift Testing's scheduler from interleaving a different test's synchronous body
+// into the gap while `noteIfCheersPushIsSafeFromATaskStartedOffTheMainActor()` is suspended
+// awaiting its detached Task — another test in this suite can reset the shared timestamp to nil
+// in that window, which is what intermittently failed this test (not a product bug; the
+// production code's own isolation, exercised here, is correct). `.serialized` asks the scheduler
+// never to run this suite's tests in parallel at all, removing the interleaving window itself.
+@Suite(.serialized)
 @MainActor
 struct ReminderPresenterIsolationTests {
     // MARK: willPresent's decision (warm app, a push arrives while Wahj is on screen)

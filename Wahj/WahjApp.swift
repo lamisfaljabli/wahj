@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import CloudKit
 import GoogleSignIn
 
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -14,35 +13,16 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
-    // A silent iCloud push: fetch friends' changes (new encouragement shows a notification).
-    // Only pushes from the Friends subscription: SwiftData's pushes for personal sync (any
-    // change in the private database) are handled by SwiftData and need no Friends refresh.
+    // Friends moved from CloudKit to Firestore (Phase 2/3, 2026-12-27): there's no more silent
+    // iCloud push to wake Wahj for friends' changes or encouragement — Firestore's free Spark plan
+    // has no server trigger for that without Cloud Functions (paid Blaze), which is out of scope.
+    // Personal data's own iCloud sync is unaffected: SwiftData handles its pushes separately and
+    // never depended on this method returning `.newData`.
     nonisolated func application(
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        let subscriptionID = CKNotification(fromRemoteNotificationDictionary: userInfo)?.subscriptionID
-        guard CloudThrottle.isFriendsPush(subscriptionID: subscriptionID) else { return .noData }
-        return await Self.refreshFriends()
-    }
-
-    private static func refreshFriends() async -> UIBackgroundFetchResult {
-        if let service = JourneyService.active {
-            await service.refreshNow()
-            return .newData
-        }
-        // Woken in the background before the app's screens started (so Friends isn't running
-        // yet): check friends' news directly, so new encouragement shows now rather than the
-        // next time the app is opened. Only for someone signed in to Wahj.
-        guard await AppIdentity.signedInOwner() != nil,
-              let iCloudName = await AppIdentity.iCloudRecordName() else { return .noData }
-        // The service keeps its store weakly: hold this one until the refresh is done.
-        let store = HabitStore()
-        let service = JourneyService()
-        service.activate(account: iCloudName, store: store)
-        await service.refreshNow()
-        service.activate(account: nil, store: store)
-        return .newData
+        .noData
     }
 }
 
@@ -65,6 +45,15 @@ struct WahjApp: App {
 
     init() {
         AppLanguage.current.activate()
+        // Phase 1 (2026-12-27): was a no-op until the real GoogleService-Info.plist for this
+        // bundle ID was added (2026-12-30, project wahj-a5a66) — this now actually configures
+        // Firebase on every launch (see FirebaseIdentity.swift).
+        FirebaseIdentity.configureIfNeeded()
+        // Pays PersonalStore's one-time CloudKit container setup cost here, off the main actor,
+        // as early as launch allows — instead of paying it later, synchronously, inside
+        // HabitStore.activate() during ContentView's sign-in check, which used to land squarely
+        // in the launch intro's first seconds (2026-12-29 fix, see PersonalStore.prewarm()).
+        Task.detached(priority: .userInitiated) { PersonalStore.prewarm() }
     }
 
     var body: some Scene {
@@ -82,6 +71,11 @@ struct WahjApp: App {
                     // and Settings are kept (SceneStorage) and the user's data isn't touched.
                     .id("\(language.rawValue)-\(colorTheme.rawValue)")
                     .transition(.opacity)
+
+                // Launch intro (Step 4, UX audit): a thin, self-contained host — all its
+                // state and logic live in Lamis/LaunchIntro.swift. Reads the environment
+                // objects already injected below; touches nothing else in this file.
+                LaunchIntroHost()
             }
             .animation(.easeInOut(duration: 0.3), value: language)
             .animation(.easeInOut(duration: 0.35), value: colorTheme)

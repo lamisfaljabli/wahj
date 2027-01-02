@@ -11,6 +11,8 @@ struct FriendsOrbitView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(JourneyService.self) private var service
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // مظهر التطبيق الفعلي (فاتح/داكن)، قبل ما نفرض الداكن على السماء تحت (مثل MySkyView).
+    @Environment(\.colorScheme) private var appColorScheme
 
     // Opens the existing journey detail screen (FriendsListView, via FriendsTab's own navigation)
     // for a given journey id — the selected star never reimplements completing or encouraging.
@@ -95,6 +97,14 @@ struct FriendsOrbitView: View {
         // this screen draws its own back button in `header`, so the system one must not also
         // show — fixes a real duplicate-back-button issue found during device testing (2026-12-23).
         .toolbar(.hidden, for: .navigationBar)
+        // Always a night sky, exactly like My Sky (Lujain/MySkyView.swift:128's own
+        // ".environment(\.colorScheme, .dark)"), which this screen reuses every other visual
+        // piece from (SpaceBackground, DistantStars, ConstellationDrawing, OrbitRings) — without
+        // this override, AppTheme.background/accent/surface (all appearance-aware asset colors)
+        // resolved to their Light Mode variants here, so the sky showed a white background with
+        // button colors flipped, while My Sky itself stayed purple regardless of system appearance
+        // (2027-01-02 fix: this screen was simply missing the override My Sky already has).
+        .environment(\.colorScheme, .dark)
         .confirmationDialog("حذف هذي الرحلة نهائيًا لجميع المشاركين؟", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("حذف للجميع", role: .destructive) {
                 if let id = selectedID { deleteForEveryone(id) }
@@ -124,6 +134,7 @@ struct FriendsOrbitView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("رجوع")
+            .environment(\.colorScheme, appColorScheme)
 
             Text("مدار الأصدقاء")
                 .font(.system(size: 24, weight: .bold))
@@ -149,6 +160,7 @@ struct FriendsOrbitView: View {
                         .background(WahjGlass(shape: Circle()))
                 }
                 .accessibilityLabel("إعادة توسيط السماء")
+                .environment(\.colorScheme, appColorScheme)
                 .transition(.opacity)
             }
         }
@@ -449,6 +461,11 @@ struct FriendsOrbitView: View {
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
         )
+        // The info panel is UI chrome, not the sky itself: it follows the real app appearance,
+        // same as My Sky's own bottom panel (Lujain/MySkyView.swift:537's own
+        // ".environment(\.colorScheme, appColorScheme)" on todayPanel) — only the sky behind it
+        // stays a permanent night sky.
+        .environment(\.colorScheme, appColorScheme)
     }
 
     private func deleteForEveryone(_ journeyId: String) {

@@ -83,6 +83,14 @@ struct ContentView: View {
     }
 
     private func openIdentity() async {
+        // B3 (final work order): WahjTests is hosted inside Wahj.app (TEST_HOST) — this view's
+        // own real lifecycle (.task/.onChange below) genuinely runs in the same process as the
+        // test run. AppIdentity.signedInOwner() itself already guards its real Apple/Google
+        // network calls; this second guard, right here, stops this function from touching
+        // accountID/signedIn/habitStore/journeyService state at all while hosted for tests —
+        // belt and suspenders, since any of that touching HabitStore's own UserDefaults-backed
+        // state was a plausible second contact point with WahjTests/GoogleAuthIdentityTests.swift.
+        guard !AppIdentity.isRunningTests else { return }
         let owner = await AppIdentity.signedInOwner()
         guard let owner else {
             // Signed out: nothing of the account stays in memory; its data stays saved.
@@ -101,7 +109,12 @@ struct ContentView: View {
         }
         if owner != accountID {
             let legacy = await AppIdentity.legacyOwner(for: owner)
-            habitStore.activate(owner: owner, adoptingFrom: legacy)
+            // The background-prefetching cold-launch path (2026-12-29): same result as
+            // `activate(owner:adoptingFrom:)`, but reads the data that scales with this
+            // account's own history off the main actor first, so that work doesn't block the
+            // launch intro. Falls back to the exact original synchronous path on its own for
+            // first-ever sign-in or anything else uncommon (see its own comment).
+            await habitStore.activateColdLaunch(owner: owner, adoptingFrom: legacy)
             if AppIdentity.isAccountOwner(owner) { AppIdentity.markLegacyAdopted() }
             accountID = owner
         }
@@ -122,10 +135,10 @@ struct ContentView: View {
             journeyService.activate(account: nil, store: habitStore)
             return
         }
-        // Friends use the device's iCloud account (nil without iCloud: Friends asks to sign in to iCloud).
-        // A temporary failure (offline, iCloud busy) keeps Friends as they are: turning them off
-        // cleared the journeys and showed the empty Friends page until the next check.
-        // If iCloud can't tell yet, it's checked again later (Lamis/FriendsAccountCheck.swift).
+        // Friends run on a Firebase session (Lamis/FriendsAccountCheck.swift), not the device's
+        // iCloud account — unknown/unreachable while the credential exchange is still in flight
+        // keeps Friends as they are: turning them off cleared the journeys and showed the empty
+        // Friends page until the next check. Checked again later if the answer isn't known yet.
         await friendsAccountCheck.check()
     }
 
@@ -136,7 +149,7 @@ struct ContentView: View {
         let journeyService = journeyService
         let habitStore = habitStore
         let check = FriendsAccountCheck(
-            lookup: { await AppIdentity.iCloudAccount() },
+            lookup: { FirebaseIdentity.currentAccount() },
             begin: { journeyService.beginAccountCheck(store: habitStore) },
             finish: { result in
                 switch result {
@@ -159,11 +172,22 @@ struct ContentView: View {
                 Spacer()
 
                 // نُجيمة جوّا المدار: الحلقة تمر وراها وقدامها
+                // 2026-12-30 evaluation: the welcome launch intro draws her own rising Najayma on
+                // top of this exact spot (Lamis/LaunchIntroView.swift's `drawNajimaOrbitGrowth`)
+                // until she reaches 183pt here — `najimaHandoffReady` flips the instant that
+                // happens. No fade here on purpose (2026-12-30 approved pass, item 1): `StarOrbit`'s
+                // own orbit phase is a pure function of wall-clock time (Wahj/SpaceBackground.swift),
+                // not reset per launch, so the gap between the drawn star's fixed landing point and
+                // wherever the real orbit happens to be varies launch to launch — a fade can't close
+                // a gap of unknown size, and only made the handoff read as a visible blink. An
+                // instant swap at full brightness reads as a clean cut instead.
                 StarOrbit {
-                    AnimatedStar(
-                        imageName: "starCharacter",
-                        size: 183
-                    )
+                    if LaunchIntroCoordinator.shared.najimaHandoffReady {
+                        AnimatedStar(
+                            imageName: "starCharacter",
+                            size: 183
+                        )
+                    }
                 }
                 // نفس المكان بالعربي والإنجليزي (ما تنعكس مع اتجاه اللغة)
                 .environment(\.layoutDirection, .leftToRight)
@@ -293,14 +317,28 @@ struct ContentView: View {
 
     // Sign in with Apple: Apple's stable user identifier for this Apple ID becomes the
     // Wahj account. Apple shares the name only the first time; it fills an empty name.
-    private func signInWithApple(_ result: Result<ASAuthorization, Error>) {
+    // Apple shares the email (real or a private relay address) only the first authorization
+    // too, never on later ones — Wahj never reads it out, only requests the scope so Apple's
+    // native Share/Hide My Email choice appears (AppleSignInButton.configure).
+    private func signInWithApple(_ result: Result<(authorization: ASAuthorization, rawNonce: String), Error>) {
         switch result {
         case .failure(let error):
             // إذا المستخدم قفل النافذة بنفسه ما نعرض خطأ
             if (error as? ASAuthorizationError)?.code == .canceled { return }
+            // Diagnostic only (2027-01-01): the message below stays the same generic retry prompt
+            // regardless of cause — Apple's own system sheet already shows its own (sometimes
+            // network-flavored) error first for transient failures talking to Apple's ID servers,
+            // which Wahj can't see or change. This just records which ASAuthorizationError.Code
+            // actually came back, so a real pattern (vs. one-off transient failures) would show up
+            // in the log instead of being indistinguishable from every other failure.
+            if let code = (error as? ASAuthorizationError)?.code {
+                journeyTrace("Apple sign-in failed: ASAuthorizationError.Code \(code.rawValue)")
+            } else {
+                journeyTrace("Apple sign-in failed: \(error)")
+            }
             appleError = String(localized: "صار خطأ مع Apple، نحاول مرة ثانية؟")
 
-        case .success(let authorization):
+        case .success(let (authorization, rawNonce)):
             guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential else {
                 appleError = String(localized: "صار خطأ مع Apple، نحاول مرة ثانية؟")
                 return
@@ -312,6 +350,22 @@ struct ContentView: View {
                 defaults.set(name, forKey: "displayName")
             }
             AppIdentity.signIn(appleUserID: apple.user)
+
+            // Phase 1 (2026-12-27): additionally exchanges the same credential for a Firebase
+            // session, for shared journeys later. Never blocks or affects the sign-in above —
+            // a failure here (Firebase not configured yet, offline) is only logged.
+            if let tokenData = apple.identityToken, let idToken = String(data: tokenData, encoding: .utf8) {
+                Task {
+                    do {
+                        _ = try await FirebaseIdentity.signIn(appleIDToken: idToken, rawNonce: rawNonce)
+                        // Phase 3: Friends was waiting on this (FriendsAccountCheck's own retry
+                        // would also catch it within ~15s; this just makes first sign-in instant).
+                        await friendsAccountCheck.check()
+                    } catch {
+                        journeyTrace("Firebase Apple exchange skipped: \(error)")
+                    }
+                }
+            }
         }
     }
 
@@ -321,7 +375,12 @@ struct ContentView: View {
     // fills an empty name, never overwrites one the person already set in Wahj.
     private func signInWithGoogle(_ result: Result<GIDGoogleUser, Error>) {
         switch result {
-        case .failure:
+        case .failure(let error):
+            // A user-initiated cancellation is already filtered out before this ever runs
+            // (Lamis/GoogleSignInButton.swift's own `gidError.code == .canceled` check, the same
+            // device Apple's own handler below uses) — whatever reaches here is a genuine failure.
+            // Diagnostic only, same reasoning as the Apple handler: the message stays the same.
+            journeyTrace("Google sign-in failed: \(error)")
             googleError = String(localized: "صار خطأ مع Google، نحاول مرة ثانية؟")
 
         case .success(let user):
@@ -336,6 +395,19 @@ struct ContentView: View {
                 defaults.set(name, forKey: "displayName")
             }
             AppIdentity.signIn(googleUserID: id)
+
+            // Phase 1 (2026-12-27): see signInWithApple's own comment — additive only.
+            if let idToken = user.idToken?.tokenString {
+                let accessToken = user.accessToken.tokenString
+                Task {
+                    do {
+                        _ = try await FirebaseIdentity.signIn(googleIDToken: idToken, accessToken: accessToken)
+                        await friendsAccountCheck.check()
+                    } catch {
+                        journeyTrace("Firebase Google exchange skipped: \(error)")
+                    }
+                }
+            }
         }
     }
 }

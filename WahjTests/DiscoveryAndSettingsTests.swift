@@ -32,6 +32,19 @@ struct DiscoveryAndSettingsTests {
         #expect(try !source("Lamis/RootView.swift").contains("OnboardingFinishView"))
     }
 
+    // Najima's "هلا! أنا نُجيمة" self-introduction appeared twice on a first run — once on the
+    // gender page (Wahj/OnboardingView.swift), seconds later again on the Welcome screen — read as
+    // the same thing shown twice (UX audit finding, 2026-12-31). It's needed on WelcomeView only
+    // for the Settings replay, which skips the gender page entirely.
+    @Test func najimasIntroDoesNotRepeatOnAFirstRun() throws {
+        let onboarding = try source("Wahj/OnboardingView.swift")
+        #expect(onboarding.contains("هلا! أنا نُجيمة"))
+        let welcome = try source("Wahj/WelcomeView.swift")
+        let introLine = try #require(welcome.range(of: "Text(\"هلا! أنا نُجيمة\")"))
+        let guardLine = try #require(welcome.range(of: "if onFinishReplay != nil {"))
+        #expect(guardLine.lowerBound < introLine.lowerBound)
+    }
+
     @Test func theTabBarTipWaitsForTheAddHabitTip() throws {
         let tips = try source("Lamis/WahjTips.swift")
         #expect(tips.contains("#Rule(Self.$usedAddHabit) { $0 == true }"))
@@ -48,7 +61,7 @@ struct DiscoveryAndSettingsTests {
         #expect(!tips[used.upperBound..<closed.lowerBound].contains("TabsTip.usedAddHabit = true"))
         #expect(tips[closed.upperBound...].contains("TabsTip.usedAddHabit = true"))
         let habits = try source("Lamis/LamisView.swift")
-        #expect(habits.contains(".sheet(isPresented: $isAddingHabit, onDismiss: WahjTips.closedAddHabit)"))
+        #expect(habits.contains(".sheet(isPresented: $isAddingHabit, onDismiss: { WahjTips.closedAddHabit() })"))
     }
 
     // «ابدأ رحلتك» only for the very first habit; «أضف عادة» after that; «حفظ» when editing.
@@ -61,6 +74,15 @@ struct DiscoveryAndSettingsTests {
                     : byGender(male: String(localized: "أضف عادة"), female: String(localized: "أضيفي عادة"))
         """))
         #expect(add.contains(".onAppear { isFirstHabit = store.habits.isEmpty }"))
+    }
+
+    // The Settings progress button read "شوف تقدمك" (masculine) regardless of the selected
+    // مخاطبة gender (2027-01-02 fix, reported from a device screenshot with مؤنث selected).
+    @Test func progressButtonLabelFollowsTheSelectedGender() throws {
+        let settings = try source("Lamis/SettingsView.swift")
+        #expect(settings.contains(
+            "title: byGender(male: String(localized: \"شوف تقدمك\"), female: String(localized: \"شوفي تقدمك\"))"
+        ))
     }
 
     // Measured on a device-size simulator (2026-12-11): the last rows of Home and My Habits stayed
@@ -83,6 +105,29 @@ struct DiscoveryAndSettingsTests {
         let add = try source("Wahj/AddHabitView.swift")
         #expect(add.components(separatedBy: ".contentMargins(.horizontal, 22, for: .scrollContent)").count - 1 == 2)
         #expect(add.components(separatedBy: ".padding(.horizontal, -22)").count - 1 == 2)
+    }
+
+    // Settings and everything pushed from it are secondary/detail screens, not one of the four
+    // main destinations — the shared tab bar (Lamis/RootView.swift) must hide while any of them
+    // is showing, the same way My Sky already does (Lujain/MySkyView.swift).
+    @Test func settingsAndItsSubpagesHideTheSharedTabBar() throws {
+        for file in ["Lamis/SettingsView.swift", "Lamis/StatsView.swift", "Lamis/LegalPages.swift"] {
+            #expect(try source(file).contains(".hidesTabBar()"), "\(file) doesn't hide the shared tab bar")
+        }
+        // LanguageSelectionView lives inside SettingsView.swift — checked for its own occurrence
+        // since that file's SettingsView itself also has one.
+        #expect(try source("Lamis/SettingsView.swift").components(separatedBy: ".hidesTabBar()").count - 1 == 2)
+    }
+
+    // Every onboarding-adjacent presentation that can fire in the first seconds after the launch
+    // intro hands off to Home must wait for it, the same as the streak card, the journey-finished
+    // alert and the widgets announcement already do (UX audit finding, 2026-12-31) — otherwise a
+    // popover/sheet can render above the intro's own overlay (confirmed on-device for one of these).
+    @Test func onboardingAdjacentPresentationsWaitForTheLaunchIntro() throws {
+        let root = try source("Lamis/RootView.swift")
+        #expect(root.contains("gender.isEmpty && UserGender(rawValue: genderSavedInAccount) == nil\n                                        && !introIsPlaying"))
+        #expect(root.contains("while introIsPlaying { try? await Task.sleep(for: .seconds(0.3)) }"))
+        #expect(root.contains("if introIsPlaying {\n                        BottomTabBar(selected: tabSelection)\n                    } else {"))
     }
 
     @Test func settingsHasFiveExplainedSectionsWithReplayContactAndTerms() throws {

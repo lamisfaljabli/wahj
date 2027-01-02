@@ -25,7 +25,12 @@ struct HabitsSection: View {
     var onToggle: (DashboardHabit) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        // LazyVStack (2026-12-30 performance investigation): same alignment/spacing as the plain
+        // VStack this replaces — identical appearance and order — but a heavy account's rows past
+        // the visible screen aren't built until scrolled into view, instead of all of them (up to
+        // 88) being constructed up front on every Home draw. Already inside lujainbgview.swift's
+        // own ScrollView, which LazyVStack needs to actually defer anything.
+        LazyVStack(alignment: .leading, spacing: 12) {
             if let title {
                 Text(title)
                     // Same size by default, grows with the text size (Lamis/ScaledFont.swift).

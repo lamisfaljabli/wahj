@@ -17,15 +17,20 @@
 			<string>com.Lamis-AlJabli.wahj.google</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.902304848722-f7rcsub65otqf0697sumefftrp35ml6b</string>
+				<string>com.googleusercontent.apps.891664917989-p6vohjd05tt50pffkf382jh47iihgrj0</string>
 			</array>
 		</dict>
 	</array>
 	<key>GIDClientID</key>
-	<string>902304848722-f7rcsub65otqf0697sumefftrp35ml6b.apps.googleusercontent.com</string>
+	<string>891664917989-p6vohjd05tt50pffkf382jh47iihgrj0.apps.googleusercontent.com</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 </dict>
 </plist>

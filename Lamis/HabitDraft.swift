@@ -9,7 +9,9 @@
 
 import Foundation
 
-struct HabitDraft: Equatable {
+// nonisolated: a plain value type with no actor-isolated state, compared directly in tests
+// (#expect's own macro-generated code runs in a nonisolated context).
+nonisolated struct HabitDraft: Equatable {
     var name: String
     var icon: String
     var days: Set<Int>

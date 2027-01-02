@@ -37,6 +37,7 @@ struct StatsView: View {
             .padding()
         }
         .background { StarryBackground() }
+        .hidesTabBar()
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.layoutDirection, appLayoutDirection)
     }

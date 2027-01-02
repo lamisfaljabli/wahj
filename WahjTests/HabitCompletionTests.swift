@@ -83,7 +83,9 @@ struct HabitCompletionTests {
     }
 
     // Tapping an already-done multi-time habit undoes only the most recent tap, dropping it back
-    // into partial progress rather than resetting the whole day.
+    // into partial progress rather than resetting the whole day. Points follow the same step back
+    // (HabitProgress.progressiveBonus, 2026-12-29): 7/8 of the goal reads as 4, not a reset to 0 —
+    // only undoing every remaining tap would bring it to zero.
     @Test func undoOnAMultiTimeHabitStepsBackByOneNotToZero() {
         let water = habit("Water", timesPerDay: 8)
         let store = HabitStore(previewHabits: [water])
@@ -94,7 +96,7 @@ struct HabitCompletionTests {
         #expect(store.habits[0].todayCount == 7)
         #expect(!store.habits[0].isDoneToday)
         #expect(todayRecords(store) == 0)
-        #expect(points(store) == 0)
+        #expect(points(store) == 4)
     }
 
     // Times per day never changes the points: one completion a day, 5 points each, however many
@@ -156,5 +158,30 @@ struct HabitCompletionTests {
         #expect(forgiven == [read.id, water.id])
         #expect(!store.log.forgiven.contains { $0.day == DayKey.key(for: daysAgo(2)) })
         #expect(store.log.records.isEmpty)   // forgiving adds no completions or points
+    }
+
+    // 2026-12-30: regression test for dueHabitIDs(for:) — Home's day-strip optimization (one
+    // Timeline per habit, reused across every day it draws, instead of HabitStore.isDue rebuilding
+    // one per day per habit). Must agree with isDue(_:on:) exactly, for every habit and every date,
+    // including a habit not yet created on some of the dates and one due only one weekday in seven
+    // — weekCompletionRatios() in HabitStore.swift applies the identical timelines[id] ?? fresh-
+    // build pattern verified here; it isn't separately exercised because its only observable effect
+    // goes through the real, fixed-name App Group UserDefaults suite (WahjWidgetSnapshot), which a
+    // unit test shouldn't touch (the same kind of shared-global-state risk already found elsewhere
+    // in this suite, see SharedIdentityDefaultsLock's own comment).
+    @Test func dueHabitIDsAgreesWithIsDueForEveryHabitAndDate() {
+        let daily = habit("Daily", timesPerDay: 1, createdDaysAgo: 10)
+        let sundaysOnly = habit("Sundays", timesPerDay: 1, createdDaysAgo: 10,
+                                days: [Habit.dayIndex(of: daysAgo(10))])
+        let recentlyAdded = habit("Recent", timesPerDay: 1, createdDaysAgo: 2)
+        let store = HabitStore(previewHabits: [daily, sundaysOnly, recentlyAdded])
+
+        let dates = (0...10).map { daysAgo($0) }
+        let dueByDate = store.dueHabitIDs(for: dates)
+
+        for date in dates {
+            let expected = Set(store.habits.filter { store.isDue($0, on: date) }.map(\.id))
+            #expect(dueByDate[date] == expected, "mismatch on \(DayKey.key(for: date))")
+        }
     }
 }

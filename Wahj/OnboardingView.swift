@@ -124,27 +124,28 @@ struct OnboardingView: View {
     // (Light / Dark / Match device are in Settings → Look, unchanged).
     private var genderPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("قبل ما نبدأ")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(IntroColors.secondary)
+            // Najima introduces herself before asking anything (same strings/style as
+            // Wahj/WelcomeView.swift's own intro) — a first-time user sees who's talking before
+            // being asked a personal-address question.
+            VStack(alignment: .leading, spacing: 8) {
+                Text("هلا! أنا نُجيمة")
+                    .font(.headline)
+                Text("بساعدك على عاداتك كل يوم")
+                    .font(.subheadline)
+            }
+            .foregroundStyle(IntroColors.secondary)
 
-            Text("كيف نخاطبك؟")
+            Text("قبل ما نبدأ، اختاري")
                 .font(.title.bold())
+                .padding(.top, 6)
 
-            Text("عشان نجيمة تكلمك بالصيغة الصح")
+            Text("عشان نجيمة تكلمك بالطريقة اللي تناسبك")
                 .font(.subheadline)
                 .foregroundStyle(IntroColors.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             GenderChoice(selection: $gender, height: 72)
                 .padding(.top, 28)
-
-            Text("تغييره متاح من الإعدادات متى ما احتجت")
-                .font(.footnote)
-                .foregroundStyle(IntroColors.secondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .padding(.top, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 24)

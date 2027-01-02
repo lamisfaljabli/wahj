@@ -23,8 +23,8 @@ enum UserGender: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .male: String(localized: "ذكر")
-        case .female: String(localized: "أنثى")
+        case .male: String(localized: "مذكر")
+        case .female: String(localized: "مؤنث")
         }
     }
 

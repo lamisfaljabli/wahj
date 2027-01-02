@@ -33,6 +33,9 @@ import GoogleSignIn
 @MainActor
 enum AppIdentity {
     static let localOwner = "local"
+    // Apple's own documented way to detect a process launched as a test host (set by Xcode on
+    // the test runner's environment, never on a real launch from the Home Screen or TestFlight).
+    static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     // Device-level session, read by ContentView with @AppStorage.
     static let appleUserKey = "signedInAppleUserID"
@@ -59,7 +62,21 @@ enum AppIdentity {
     // Apple can't answer (offline) the session stays. A saved Google sign-in is checked the
     // same way with Google (restorePreviousSignIn); only a definite "no saved grant" (signed
     // out or revoked from the Google account itself) ends the session.
+    // B3 (final work order): WahjTests is a hosted test bundle (TEST_HOST = Wahj.app), so the
+    // real app's own `@main` entry point actually runs live in the same process as the test
+    // run. Without this guard, ContentView's own `.task { await openIdentity() }` genuinely
+    // raced against WahjTests/GoogleAuthIdentityTests.swift and WahjTests/LaunchIntroTests.swift
+    // — both touch the exact same real UserDefaults.standard keys this function reads/writes,
+    // and this function's own real Apple/Google network round-trips (await points) gave the
+    // live app's identity check real windows to interleave mid-test. Confirmed the actual cause
+    // (not the suspected cross-suite scheduling race from the previous round): the console log's
+    // own `#expect` diagnostic showed the same property read two different values microseconds
+    // apart, and the failures persisted even with each suite's tests fully serialized
+    // (@Suite(.serialized)), which would have fixed a scheduling race but did not — the only
+    // other live code touching these keys is this function, running for real because of how the
+    // test target is hosted.
     static func signedInOwner() async -> String? {
+        guard !isRunningTests else { return nil }
         if let id = UserDefaults.standard.string(forKey: appleUserKey) {
             let state = try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: id)
             if state == .revoked || state == .notFound {
@@ -109,6 +126,10 @@ enum AppIdentity {
         UserDefaults.standard.removeObject(forKey: appleUserKey)
         UserDefaults.standard.removeObject(forKey: googleUserKey)
         UserDefaults.standard.set(false, forKey: withoutAccountKey)
+        // Phase 1 (2026-12-27): ends the Firebase session (shared journeys) in step with the
+        // Wahj session above — same scope, same "this session only, the account itself stays
+        // signed in" rule. A safe no-op when Firebase isn't configured or nobody's signed in.
+        FirebaseIdentity.signOut()
     }
 
     static var isSignedInWithApple: Bool {

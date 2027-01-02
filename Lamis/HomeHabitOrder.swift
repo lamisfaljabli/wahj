@@ -5,8 +5,11 @@ import Foundation
 // a habit puts it back in its place and a new day starts in the normal order.
 // A habit just tapped keeps its place for a moment (`held`), so the checkmark shows before it moves.
 enum HomeHabitOrder {
-    // How long a tapped habit stays in place before moving.
-    static let moveDelay: Duration = .milliseconds(400)
+    // How long a tapped habit stays in place before moving. Short on purpose: long enough that
+    // the checkmark fill is clearly visible before the row starts sliding, short enough (well
+    // under the fill's own 0.3s) that the move overlaps the tail of that animation instead of
+    // starting after a dead pause — checkbox and reorder read as one motion, not two.
+    static let moveDelay: Duration = .milliseconds(150)
     // The move itself (seconds). Taps on the rows that move are ignored until it ends, so a quick
     // second tap can't land on the habit that slides into the tapped row's place.
     static let moveDuration = 0.35

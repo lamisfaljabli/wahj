@@ -57,7 +57,7 @@ struct MissedHabitView: View {
                     .foregroundStyle(AppTheme.text)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("ولا يهمك! نجمتك ما انطفت. لك مرة كل شهر ترجع الستريك")
+                Text("ولا يهمك! نجمتك ما انطفت. لك مرتين كل شهر ترجع الستريك")
                     .font(.body)
                     .foregroundStyle(AppTheme.text.opacity(0.75))
                     .multilineTextAlignment(.center)
@@ -95,14 +95,14 @@ struct MissedHabitView: View {
                 .opacity(canUseSaver ? 1 : 0.5)
                 // Which day the saver restores, for every habit due on it
                 if canUseSaver, let restoreDate {
-                    Text("يرجّع يوم \(restoreDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(appLocale))) لكل عاداتك، ويبقى الستريك.")
+                    Text("نعتبر يوم \(restoreDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(appLocale))) يوم مكتمل لكل عاداتك، ويستمر الستريك.")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
                 }
                 // Why the button can't be used (once per calendar month)
                 if !canUseSaver {
-                    Text("استخدمت فرصة هذا الشهر، وترجع لك أول الشهر الجاي.")
+                    Text("استخدمت فرصك هذا الشهر، وترجع لك أول الشهر الجاي.")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)

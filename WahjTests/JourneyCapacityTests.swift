@@ -56,6 +56,36 @@ struct JourneyCapacityTests {
         #expect(JourneyCapacity.needsMemberCheck(otherLinks: 3))
     }
 
+    // The step-back half of this file's documented design (UX audit finding, 2026-12-31): the
+    // acceptTransaction only guarded against the SAME membership being written twice, never against
+    // two DIFFERENT people racing for the last place — this is the missing compensating check.
+    @Test func notFullNobodyStepsBack() {
+        let members = [("owner", Date(timeIntervalSince1970: 0)), ("a", Date(timeIntervalSince1970: 1))]
+        #expect(!JourneyCapacity.shouldStepBack(after: "a", activeMembers: members))
+    }
+
+    @Test func theLatestJoinerAmongThoseOverTheLimitStepsBack() {
+        let members = [
+            ("owner", Date(timeIntervalSince1970: 0)),
+            ("a", Date(timeIntervalSince1970: 1)),
+            ("b", Date(timeIntervalSince1970: 2)),
+            ("c", Date(timeIntervalSince1970: 3)),
+        ]
+        #expect(JourneyCapacity.shouldStepBack(after: "c", activeMembers: members))
+        #expect(!JourneyCapacity.shouldStepBack(after: "owner", activeMembers: members))
+        #expect(!JourneyCapacity.shouldStepBack(after: "a", activeMembers: members))
+        #expect(!JourneyCapacity.shouldStepBack(after: "b", activeMembers: members))
+    }
+
+    // Two people joining at the exact same instant: the tie breaks by id, so both racing clients
+    // (each only seeing their own join plus the others already written) agree on the same answer.
+    @Test func sameInstantJoinsBreakTiesByID() {
+        let now = Date(timeIntervalSince1970: 100)
+        let members = [("owner", Date(timeIntervalSince1970: 0)), ("a", now), ("b", now), ("c", now)]
+        #expect(JourneyCapacity.shouldStepBack(after: "c", activeMembers: members))
+        #expect(!JourneyCapacity.shouldStepBack(after: "a", activeMembers: members))
+    }
+
     @Test func theFullErrorUsesTheSameWording() {
         #expect(JourneyError.full.localizedDescription == JourneyCapacity.fullText)
         #expect(friendsErrorMessage(JourneyError.full) == JourneyCapacity.fullText)

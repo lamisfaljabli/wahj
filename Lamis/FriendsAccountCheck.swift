@@ -1,9 +1,10 @@
 import Foundation
 
-// Checking the device's iCloud account for Friends (ContentView). If iCloud can't tell at launch
-// (offline, iCloud still starting), Friends used to stay off for the whole session: nothing checked
-// again, and iOS only reports a change when the account itself changes. Now, while Friends isn't
-// connected and the answer is "unknown", it checks again when Wahj comes back to the front and on a
+// Checking whether this Wahj account has a Firebase session for Friends (ContentView) — Phase 3
+// (2026-12-27): previously checked the device's iCloud account; Friends now runs on Firestore, so
+// it no longer depends on iCloud for either Apple or Google sign-in (see FirebaseIdentity.swift).
+// While the credential exchange is still in flight right after signing in, or Firebase can't be
+// reached, the answer is "unknown": it checks again when Wahj comes back to the front and on a
 // timer that waits longer each time, and stops as soon as the answer is known.
 // Only one check runs at a time; a check asked for meanwhile runs once right after it.
 @MainActor

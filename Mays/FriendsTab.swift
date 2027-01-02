@@ -2,13 +2,23 @@ import SwiftUI
 import LinkPresentation
 
 // صفحات الأصدقاء كلها هنا:
-// الأصدقاء (زها) ← ابدأ عادة مع صديق ← اختيار العادة (زها) ← اختيار النجمة ← إرسال الدعوة
+// الأصدقاء (زها) ← ابدأ عادة مع صديق ← تعريف عادة جديدة (AddHabitView) ← اختيار النجمة ← إرسال الدعوة
 // وبعد ما تبدأ رحلة مشتركة: صفحة الرحلة (أعضاء، تقدم، ستريك، دعوة صديقة).
 enum FriendsRoute: Hashable {
     case chooseHabit
-    case chooseStar(habitID: UUID)
+    case chooseStar(draft: SharedHabitDraft)
     // مدار الأصدقاء (Friends Orbit, 2026-12-23): a sky of only the shared-journey stars.
     case friendsOrbit
+}
+
+// The habit just drafted for a brand-new shared journey (Wahj/AddHabitView.swift's
+// onCreateShared) — name/icon/days only, never a reference to an existing personal habit.
+// Carried between navigation steps instead of a Habit id, so nothing here ever needs to look
+// one up in HabitStore.habits.
+struct SharedHabitDraft: Hashable {
+    let name: String
+    let icon: String
+    let days: Set<Int>
 }
 
 struct FriendsTab: View {
@@ -94,12 +104,14 @@ struct FriendsTab: View {
             .navigationDestination(for: FriendsRoute.self) { route in
                 switch route {
                 case .chooseHabit:
-                    StartHabitTogetherScreen { habit in
-                        path.append(.chooseStar(habitID: habit.id))
-                    }
+                    // Defines a brand-new habit for the journey — never shows or selects from
+                    // My Habits (Lamis, 2027-01-02 fix: this used to be a personal-habit picker).
+                    AddHabitView(onCreateShared: { name, icon, days in
+                        path.append(.chooseStar(draft: SharedHabitDraft(name: name, icon: icon, days: days)))
+                    })
                     .hidesTabBar()   // pushed steps cover the tab bar (Lamis/RootView.swift), as before
-                case .chooseStar(let habitID):
-                    FriendChooseStarView(habitID: habitID) { journeyID in
+                case .chooseStar(let draft):
+                    FriendChooseStarView(draft: draft) { journeyID in
                         // بعد الدعوة نرجع لأول صفحة وتظهر الرحلة
                         selectedJourneyID = journeyID
                         path = []

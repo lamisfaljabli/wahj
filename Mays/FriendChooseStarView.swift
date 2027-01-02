@@ -4,7 +4,9 @@ import os
 // اختيار النجمة المشتركة ثم إرسال الدعوة.
 // المجموعات بنفس الأسماء والرسومات الموجودة في «اختار نجمتك» (StarProgress وConstellationDrawing).
 struct FriendChooseStarView: View {
-    let habitID: UUID
+    // The habit just drafted on the previous screen (Wahj/AddHabitView.swift's onCreateShared) —
+    // name/icon/days only, never an existing personal habit looked up from HabitStore.
+    let draft: SharedHabitDraft
     // وش يصير بعد ما تنرسل الدعوة (يجي من FriendsTab)
     let onFinish: (String) -> Void
 
@@ -15,8 +17,6 @@ struct FriendChooseStarView: View {
     @State private var selected = 0
     @State private var isWorking = false
     @State private var errorMessage: String?
-
-    private var habit: Habit? { store.habits.first { $0.id == habitID } }
 
     var body: some View {
         ZStack {
@@ -38,12 +38,10 @@ struct FriendChooseStarView: View {
                 .foregroundStyle(AppTheme.text)
                 .padding(.top, 8)
 
-                if let habit {
-                    Text("عادتكم: \(habit.name)")
-                        .font(.footnote)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                Text("عادتكم: \(draft.name)")
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 ScrollView {
                     VStack(spacing: 14) {
@@ -72,7 +70,7 @@ struct FriendChooseStarView: View {
                     .frame(minHeight: 56)
                     .background(AppTheme.accent, in: Capsule())
                 }
-                .disabled(isWorking || habit == nil)
+                .disabled(isWorking)
                 .padding(.bottom, 12)
             }
             .padding(.horizontal, 20)
@@ -89,19 +87,19 @@ struct FriendChooseStarView: View {
     }
 
     private func sendInvite() {
-        journeyTrace("send invite tapped (habit found: \(habit != nil))")
-        guard let habit else { return }
+        journeyTrace("send invite tapped")
         isWorking = true
+        // Transient only: built from the draft to satisfy createJourney(for:)'s existing
+        // signature, never added to store.habits. createJourney() itself creates the real,
+        // independent shared-habit record via HabitStore.addSharedHabit().
+        let draftHabit = Habit(
+            name: draft.name, icon: draft.icon, days: draft.days,
+            reminderEnabled: false, reminderTime: .now, durationDays: 21, dailyGoal: 1
+        )
         Task {
             defer { isWorking = false }
             do {
-                // لو العادة مشتركة من قبل نستخدم نفس الرحلة
-                let id: String
-                if let existing = habit.sharedJourneyID {
-                    id = existing
-                } else {
-                    id = try await service.createJourney(for: habit, constellationIndex: selected)
-                }
+                let id = try await service.createJourney(for: draftHabit, constellationIndex: selected)
                 let invite = try await service.createInvite(for: id)
                 // نافذة المشاركة حقت ابل (Lamis/SystemShare.swift)، وبعدها تظهر الرحلة
                 SystemShare.present(items: [InviteItem(invite: invite)]) { _ in
@@ -164,7 +162,7 @@ struct FriendStarCard: View {
 
 #Preview {
     NavigationStack {
-        FriendChooseStarView(habitID: UUID()) { _ in }
+        FriendChooseStarView(draft: SharedHabitDraft(name: "قراءة", icon: "book", days: Set(0...6))) { _ in }
     }
     .environment(HabitStore.preview)
     .environment(JourneyService())

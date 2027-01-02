@@ -193,6 +193,14 @@ struct StarOrbit<Center: View>: View {
                 / planetPeriod * 2 * .pi
             let ticksAngle = time.truncatingRemainder(dividingBy: ticksPeriod)
                 / ticksPeriod * 360
+            // A1 (2026-12-30, second pass): right after the welcome screen's drawn Najayma hands
+            // off here (LaunchIntroCoordinator.welcomeNajimaLandedAt), her own small orbit motion
+            // grows in from zero amplitude instead of jumping straight to wherever this orbit's
+            // continuous, wall-clock-driven phase happens to be — "grows smoothly from zero,
+            // from exactly where she is" (her held landing point, this orbit's own geometric
+            // center at full zero amplitude). 1 everywhere else: every other place this view
+            // appears (onboarding, missed habit, ...) is completely unaffected.
+            let entranceProgress = LaunchIntroCoordinator.welcomeEntranceProgress(at: timeline.date)
 
             ZStack {
                 backLayer(ticksAngle: ticksAngle, planetAngle: planetAngle)
@@ -200,9 +208,9 @@ struct StarOrbit<Center: View>: View {
                     .accessibilityHidden(true)
 
                 center
-                    .scaleEffect(reduceMotion ? 1 : 0.97 + 0.05 * centerDepth(planetAngle))
-                    .brightness(reduceMotion ? 0 : -0.03 + 0.05 * centerDepth(planetAngle))
-                    .offset(reduceMotion ? .zero : centerOffset(planetAngle))
+                    .scaleEffect(reduceMotion ? 1 : 1 + entranceProgress * (0.05 * centerDepth(planetAngle) - 0.03))
+                    .brightness(reduceMotion ? 0 : entranceProgress * (-0.03 + 0.05 * centerDepth(planetAngle)))
+                    .offset(reduceMotion ? .zero : centerOffset(planetAngle, progress: entranceProgress))
 
                 frontLayer(planetAngle: planetAngle)
                     .allowsHitTesting(false)
@@ -213,9 +221,9 @@ struct StarOrbit<Center: View>: View {
     }
 
     // Where Najima is on her small orbit, turned to the ring's tilt (same angle as the planet).
-    private func centerOffset(_ angle: Double) -> CGSize {
-        let x = centerOrbitX * cos(angle)
-        let y = centerOrbitY * sin(angle)
+    private func centerOffset(_ angle: Double, progress: Double = 1) -> CGSize {
+        let x = centerOrbitX * cos(angle) * progress
+        let y = centerOrbitY * sin(angle) * progress
         let tilt = ringTilt * .pi / 180
         return CGSize(width: x * cos(tilt) - y * sin(tilt), height: x * sin(tilt) + y * cos(tilt))
     }

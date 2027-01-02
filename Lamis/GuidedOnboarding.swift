@@ -2,9 +2,11 @@
 //  GuidedOnboarding.swift
 //  Wahj
 //
-//  Phase 3, Stage B: the guided first-time experience (replaces OnboardingView + WelcomeView in
-//  SignedInRootView; those files stay unused, unchanged). One sequence with a constellation
-//  progress indicator (Lamis/OnboardingProgress.swift):
+//  Phase 3, Stage B: the guided first-time experience, once wired into SignedInRootView in place
+//  of OnboardingView + WelcomeView. Lamis reverted to the original OnboardingView + WelcomeView
+//  flow (2026-12-12; see WahjTests/DiscoveryAndSettingsTests.swift), so THIS file is currently
+//  unused — kept for reference/possible reuse, not the active onboarding. One sequence with a
+//  constellation progress indicator (Lamis/OnboardingProgress.swift):
 //    1. welcome (Nujaima, Wahj's purpose)   2. look (dark or light)   3. name
 //    4. light your first star (interactive)  5. choose your star (Wahj/StarSelectionView.swift)
 //  then the first habit (Add Habit, with suggestions). Saving it ends onboarding.
@@ -13,7 +15,9 @@
 
 import SwiftUI
 
-enum OnboardingStep: Equatable {
+// nonisolated: a plain, no-associated-data enum, compared directly in tests (#expect's own
+// macro-generated code runs in a nonisolated context).
+nonisolated enum OnboardingStep: Equatable {
     case welcome, theme, name, firstStar
 }
 

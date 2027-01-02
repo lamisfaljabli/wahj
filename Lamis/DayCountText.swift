@@ -130,38 +130,94 @@ private func homeGreetingSeed(_ dayKey: String, _ salt: String) -> Int {
 // day so it doesn't repeat, plus two real moments the app already knows about: returning after
 // several days away, and a streak milestone reached today. Only meant for *today*'s own header;
 // a past day in Home's swipeable week row keeps a plain, unvaried greeting (see call site).
-func homeGreeting(isMorning: Bool, name: String, dayKey: String,
-                 streakDays: Int, daysSinceLastOpen: Int?) -> String {
-    let person = name.isEmpty ? "" : " يا \(name)"
-
+// `isEvening`: the app's own existing evening threshold (hour >= 20 — Shared/WidgetSnapshot.swift's
+// NajimaMood.forToday uses the same boundary), not the half-open "anything not morning" the
+// original version used. Defaulted to `false` so every pre-existing call (including every test
+// that passes `isMorning: false` to mean "not morning", not specifically "evening") keeps
+// compiling and behaving exactly as before; only the real call site (Lujain/lujainbgview.swift)
+// needs to pass the real value. Without this, 12:00–19:59 fell into the evening bucket purely by
+// elimination, showing night-flavored lines ("ليلتك نور") in the middle of the afternoon
+// (2027-01-02 fix, reported from a 1:26 PM physical-device recording).
+func homeGreeting(isMorning: Bool, isEvening: Bool = false, name: String, dayKey: String,
+                 streakDays: Int, daysSinceLastOpen: Int?, arabic: Bool = appUsesArabic) -> String {
+    // Explicit `arabic` parameter, matching every sibling in this file (dayCountText,
+    // streakDaysText, habitsTotalText, ...) — this function used to be the one exception, relying
+    // entirely on String(localized:)'s own global-state-driven catalog lookup. That's what let the
+    // original bug through: a merged `"...\(person)"` key (where `person` already baked in the
+    // literal "يا") collapsed to a THIRD key shape never given an English translation, so English
+    // mode silently fell back to the Arabic source text (2027-01-01 fix). Writing English here
+    // directly — instead of depending on the catalog for this one function — also means this is
+    // deterministic for tests, not dependent on whatever AppLanguage.current happens to be.
     if let daysSinceLastOpen, daysSinceLastOpen >= 3 {
         let seed = homeGreetingSeed(dayKey, "welcomeBack")
-        let lines = [
-            String(localized: "اشتقنا لك\(person)"),
-            byGender(male: String(localized: "وحشتنا\(person)، يلا نكمل؟"),
-                     female: String(localized: "وحشتنا\(person)، يلا نكملين؟"),
-                     unset: String(localized: "وحشتنا\(person)، يلا نكمل؟"))
-        ]
+        let lines: [String]
+        if arabic {
+            lines = [
+                name.isEmpty ? "اشتقنا لك" : "اشتقنا لك يا \(name)",
+                byGender(male: name.isEmpty ? "اشتقنا لك، يلا نكمل؟" : "اشتقنا لك يا \(name)، يلا نكمل؟",
+                         female: name.isEmpty ? "اشتقنا لك، يلا نكملين؟" : "اشتقنا لك يا \(name)، يلا نكملين؟",
+                         unset: name.isEmpty ? "اشتقنا لك، يلا نكمل؟" : "اشتقنا لك يا \(name)، يلا نكمل؟")
+            ]
+        } else {
+            lines = [
+                name.isEmpty ? "We missed you" : "We missed you, \(name)",
+                name.isEmpty ? "We missed you — ready to pick back up?" : "We missed you, \(name) — ready to pick back up?"
+            ]
+        }
         return lines[seed % lines.count]
     }
 
     if [7, 14, 30, 50, 100].contains(streakDays) {
-        return String(localized: "ستريكك \(streakDaysText(streakDays)) الحين، يا سلام عليك")
+        return arabic
+            ? "ستريكك \(streakDaysText(streakDays, arabic: true)) الحين، يا سلام عليك"
+            : "Your streak is \(streakDaysText(streakDays, arabic: false)) now — way to go!"
     }
 
-    let seed = homeGreetingSeed(dayKey, isMorning ? "morning" : "evening")
-    let lines = isMorning
-        ? [String(localized: "صباح الخير\(person)"), String(localized: "صباحك نور\(person)"),
-           String(localized: "يوم جديد\(person)")]
-        : [String(localized: "مساء الخير\(person)"), String(localized: "ليلتك نور\(person)"),
-           String(localized: "كيف كان يومك\(person)؟")]
+    let period = isMorning ? "morning" : (isEvening ? "evening" : "afternoon")
+    let seed = homeGreetingSeed(dayKey, period)
+    let lines: [String]
+    if arabic {
+        if isMorning {
+            lines = [name.isEmpty ? "صباح الخير" : "صباح الخير يا \(name)",
+                     name.isEmpty ? "صباحك نور" : "صباحك نور يا \(name)",
+                     name.isEmpty ? "يوم جديد" : "يوم جديد يا \(name)"]
+        } else if isEvening {
+            lines = [name.isEmpty ? "مساء الخير" : "مساء الخير يا \(name)",
+                     name.isEmpty ? "ليلتك نور" : "ليلتك نور يا \(name)",
+                     name.isEmpty ? "كيف كان يومك؟" : "كيف كان يومك، \(name)؟"]
+        } else {
+            // Approved 2027-01-02 (explicit line-by-line sign-off; the earlier draft here was
+            // rejected and replaced): «عسى يومك حلو», «هلا والله», «وش أخبار يومك؟».
+            lines = [name.isEmpty ? "عسى يومك حلو" : "عسى يومك حلو يا \(name)",
+                     name.isEmpty ? "هلا والله" : "هلا والله يا \(name)",
+                     name.isEmpty ? "وش أخبار يومك؟" : "وش أخبار يومك، \(name)؟"]
+        }
+    } else {
+        if isMorning {
+            lines = [name.isEmpty ? "Good morning" : "Good morning, \(name)",
+                     name.isEmpty ? "Morning!" : "Morning, \(name)!",
+                     name.isEmpty ? "A new day" : "A new day, \(name)"]
+        } else if isEvening {
+            lines = [name.isEmpty ? "Good evening" : "Good evening, \(name)",
+                     name.isEmpty ? "Have a lovely evening" : "Have a lovely evening, \(name)",
+                     name.isEmpty ? "How was today?" : "How was today, \(name)?"]
+        } else {
+            // Approved 2027-01-02 (explicit line-by-line sign-off; "Hope you're having a good
+            // one" was drafted but rejected as too long).
+            lines = [name.isEmpty ? "Good afternoon" : "Good afternoon, \(name)",
+                     name.isEmpty ? "Hey there" : "Hey there, \(name)",
+                     name.isEmpty ? "How's your day?" : "How's your day, \(name)?"]
+        }
+    }
     return lines[seed % lines.count]
 }
 
 // A day's star on Home's week row, read from that day's habits (display only; the rules for
 // points and streaks don't change): every habit done = full, some = half, none = empty;
 // no star for a day without habits or one still to come.
-enum DayStarState: Equatable {
+// nonisolated: a plain, no-associated-data enum, compared directly in tests (#expect's own
+// macro-generated code runs in a nonisolated context).
+nonisolated enum DayStarState: Equatable {
     case full, half, empty, none
 
     init(done: Int, total: Int, isFuture: Bool) {

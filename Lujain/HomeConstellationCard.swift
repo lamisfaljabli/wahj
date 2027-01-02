@@ -32,6 +32,11 @@ struct HomeConstellationCard: View {
                 .frame(height: 160)
                 .padding(.horizontal, 24)
                 .padding(.top, 6)
+                // A5 (final work order): the launch intro's own gold-path drawing lands here —
+                // report the real frame so it doesn't have to guess from a fixed approximation.
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    LaunchIntroCoordinator.shared.setHomeDrawAreaFrame(LaunchIntroReferenceSpace.convert($0))
+                }
 
                 HStack(alignment: .firstTextBaseline) {
                     Text(name)
@@ -62,6 +67,12 @@ struct HomeConstellationCard: View {
         }
         .compositingGroup()
         .shadow(color: .black.opacity(0.3), radius: 0, y: 4)
+        // A5 (final work order): the launch intro's own card lands here — report the real frame
+        // so it doesn't have to guess from a fixed approximation (device size, Dynamic Type,
+        // Arabic/English all affect this).
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            LaunchIntroCoordinator.shared.setHomeCardFrame(LaunchIntroReferenceSpace.convert($0))
+        }
         .environment(\.layoutDirection, appLayoutDirection)
         .animation(.snappy, value: points)
         .accessibilityElement(children: .ignore)

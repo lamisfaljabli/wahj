@@ -42,6 +42,11 @@ struct SignedInRootView: View {
                 for: HabitStore.accountDefaults(for: accountID)
             )
         }
+        // Onboarding's own false→true transition, not every place it's set (Lamis/LaunchIntro.swift,
+        // handoff section 2's "full version"): Home is about to open for the very first time.
+        .onChange(of: hasCompletedOnboarding) { was, now in
+            if !was, now { LaunchIntroCoordinator.shared.requestFullVersion() }
+        }
         // بيانات محفوظة على الجهاز قبل فصل الحسابات: ما نضيفها لأي حساب بدون موافقة.
         .alert("عادات محفوظة على هذا الجهاز", isPresented: $showLegacyQuestion) {
             Button("أضفها لحسابي") {

@@ -81,7 +81,9 @@ protocol ProgressTrackable {
 enum HabitProgress {
     static let pointsPerCompletion = 5
     static let pointsPerConstellation = 100
-    static let constellationCount = 14  // six classic constellations; سهيل، الثريا، المرزم، السماك؛ ثم
+    // A plain constant — nonisolated so completionConstellation(selected:habitConstellation:)
+    // (itself nonisolated, called from background contexts) can read it without an actor hop.
+    nonisolated static let constellationCount = 14  // six classic constellations; سهيل، الثريا، المرزم، السماك؛ ثم
     // الجوزاء، الغميصاء، النثرة، الشعرى اليمانية (indices 10–13, appended 2026-12-22 — existing
     // indices 0–9 and everyone's saved progress/selection by index are unchanged)
 
@@ -160,12 +162,19 @@ enum HabitProgress {
         var completedCount: Int { points.indices.filter(isComplete).count }
     }
 
+    // A habit not yet done today, worth some points toward tomorrow's constellation already —
+    // see `progressiveBonus(todayCount:dailyGoal:)`. Routed through the exact same open-star/
+    // spillover rules as a finished day's own flat `pointsPerCompletion`, just folded in after.
+    struct ProgressiveBonus { var constellationIndex: Int; var points: Int }
+
     // Replays the log in order. Each completion adds 5 points to the
     // constellation it was recorded for. A full constellation passes the rest
     // on to an open one; no constellation goes past 100.
     // Shared-habit completions (isShared == true) are excluded: their points belong only to the
     // shared journey's own star (SharedStarScore), never to My Sky.
-    static func constellations(from records: [CompletionRecord], includeDemo: Bool = false) -> Constellations {
+    static func constellations(
+        from records: [CompletionRecord], includeDemo: Bool = false, inProgress: [ProgressiveBonus] = []
+    ) -> Constellations {
         var state = Constellations()
         let ordered = records
             .filter { includeDemo || $0.isUserCompletion }
@@ -184,7 +193,34 @@ enum HabitProgress {
                 remaining -= added
             }
         }
+
+        // Not persisted as records of their own: recomputed fresh from today's own tap count
+        // every time, so a relaunch or an undo can never duplicate or strand a point — the total
+        // is only ever a pure function of today's state, never an additive ledger.
+        for bonus in inProgress {
+            var remaining = bonus.points
+            while remaining > 0 {
+                guard let index = target(preferred: bonus.constellationIndex, recordedAt: .now, in: state) else {
+                    state.surplus += remaining
+                    break
+                }
+                let added = min(remaining, pointsPerConstellation - state.points[index])
+                state.points[index] += added
+                remaining -= added
+            }
+        }
         return state
+    }
+
+    // The 1-2-3-4 ladder toward a still-incomplete day's goal (e.g. a 20-times/day habit: 4/20 =
+    // 1 point, 8/20 = 2, 12/20 = 3, 16/20 = 4 — the 5th only ever comes from actually finishing,
+    // via the real CompletionRecord above). A flat dailyGoal 1 habit never sits between 0 and the
+    // goal, so this never applies to it: it keeps working exactly as before.
+    static func progressiveBonus(todayCount: Int, dailyGoal: Int) -> Int {
+        guard dailyGoal > 1, todayCount > 0 else { return 0 }
+        // Integer division (never floating-point): (12 * 5) / 20 == 3 exactly, with no risk of a
+        // threshold like 12/20 landing just under 3.0 and truncating to 2.
+        return min(pointsPerCompletion - 1, (todayCount * pointsPerCompletion) / dailyGoal)
     }
 
     // Completions recorded before this moment keep the routing they were counted with (one open,
@@ -309,6 +345,13 @@ enum HabitProgress {
         return streak(timelines: timelines, today: today, calendar: calendar)
     }
 
+    // Same result as appStreak(habits:log:...), for a caller (HabitStore.recompute()) that already
+    // built one Timeline per habit for its own per-habit stats just above — this skips rebuilding a
+    // second, independent set from the log for the same habits.
+    static func appStreak(timelines: [Timeline], today: Date, calendar: Calendar = DayKey.calendar()) -> Int {
+        streak(timelines: timelines, today: today, calendar: calendar)
+    }
+
     // The longest streak ever reached, not just the current one — for the progress recap only
     // (Lamis/StatsView.swift, UX audit finding #7). Walks the same way `streak` does, but keeps
     // going past a broken day instead of stopping, tracking the best run seen rather than only
@@ -350,5 +393,11 @@ enum HabitProgress {
             .filter { includeDemo || !$0.isDemoData }
             .map { Timeline(habit: $0, log: log, includeDemo: includeDemo, calendar: calendar) }
         return bestStreak(timelines: timelines, today: today, calendar: calendar)
+    }
+
+    // Same result as bestAppStreak(habits:log:...), reusing already-built Timelines (see
+    // appStreak(timelines:) just above).
+    static func bestAppStreak(timelines: [Timeline], today: Date, calendar: Calendar = DayKey.calendar()) -> Int {
+        bestStreak(timelines: timelines, today: today, calendar: calendar)
     }
 }

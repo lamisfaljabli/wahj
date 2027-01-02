@@ -20,17 +20,33 @@ import AuthenticationServices
 import UIKit
 
 struct AppleSignInButton: View {
-    let onCompletion: (Result<ASAuthorization, Error>) -> Void
+    // Firebase (2026-12-27) needs the raw nonce alongside the authorization result, to pair
+    // with the SHA256 digest set on the request below — Apple's own requirement, so a captured
+    // identity token can't be replayed in a different sign-in attempt.
+    let onCompletion: (Result<(authorization: ASAuthorization, rawNonce: String), Error>) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppLanguage.storageKey, store: .standard) private var language = AppLanguage.arabic
+    @State private var currentNonce: String?
 
     var body: some View {
         if Self.usesSystemButton(systemLanguage: Self.systemButtonLanguage, appLanguage: language) {
             SignInWithAppleButton(.signIn) { request in
-                Self.configure(request)
+                let nonce = AppleNonce.random()
+                currentNonce = nonce
+                Self.configure(request, nonce: nonce)
             } onCompletion: { result in
-                onCompletion(result)
+                switch result {
+                case .failure(let error):
+                    onCompletion(.failure(error))
+                case .success(let authorization):
+                    guard let nonce = currentNonce else {
+                        onCompletion(.failure(AppleSignInNonceMissing()))
+                        return
+                    }
+                    onCompletion(.success((authorization, nonce)))
+                }
+                currentNonce = nil
             }
             // White on Wahj's dark night background, black on the light one.
             .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
@@ -42,9 +58,13 @@ struct AppleSignInButton: View {
         }
     }
 
-    // The one request both buttons send: Sign in with Apple, asking for the name.
-    static func configure(_ request: ASAuthorizationAppleIDRequest) {
-        request.requestedScopes = [.fullName]
+    // The one request both buttons send: Sign in with Apple, asking for the name and — new in
+    // Phase 1 — .email, so Apple's native Share/Hide My Email choice appears (it only offers
+    // that choice when the app actually requests the email scope). Wahj never reads the email
+    // back out for its own identity; requesting the scope is only so the native choice shows.
+    static func configure(_ request: ASAuthorizationAppleIDRequest, nonce: String) {
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = AppleNonce.sha256(nonce)
     }
 
     // The language iOS gave the system button when the app started.
@@ -71,7 +91,7 @@ struct AppleSignInButton: View {
 // height (not cropped), the title in the same colour, black or white only.
 private struct CustomAppleSignInButton: View {
     let title: String
-    let onCompletion: (Result<ASAuthorization, Error>) -> Void
+    let onCompletion: (Result<(authorization: ASAuthorization, rawNonce: String), Error>) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var coordinator = AppleSignInCoordinator()
@@ -111,14 +131,19 @@ private struct CustomAppleSignInButton: View {
 }
 
 // Runs the same Sign in with Apple request the system button sends and hands back its result.
-private final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate,
+// Not private: Lamis/AccountMenu.swift's account-linking row reuses it for the identical native
+// flow, so linking never duplicates this delegate/nonce dance.
+final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate,
                                             ASAuthorizationControllerPresentationContextProviding {
-    private var onCompletion: ((Result<ASAuthorization, Error>) -> Void)?
+    private var onCompletion: ((Result<(authorization: ASAuthorization, rawNonce: String), Error>) -> Void)?
+    private var currentNonce: String?
 
-    func start(onCompletion: @escaping (Result<ASAuthorization, Error>) -> Void) {
+    func start(onCompletion: @escaping (Result<(authorization: ASAuthorization, rawNonce: String), Error>) -> Void) {
         self.onCompletion = onCompletion
+        let nonce = AppleNonce.random()
+        currentNonce = nonce
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        AppleSignInButton.configure(request)
+        AppleSignInButton.configure(request, nonce: nonce)
         let controller = ASAuthorizationController(authorizationRequests: [request])
         controller.delegate = self
         controller.presentationContextProvider = self
@@ -127,13 +152,20 @@ private final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerD
 
     func authorizationController(controller: ASAuthorizationController,
                                  didCompleteWithAuthorization authorization: ASAuthorization) {
-        onCompletion?(.success(authorization))
+        guard let nonce = currentNonce else {
+            onCompletion?(.failure(AppleSignInNonceMissing()))
+            onCompletion = nil
+            return
+        }
+        onCompletion?(.success((authorization, nonce)))
         onCompletion = nil
+        currentNonce = nil
     }
 
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         onCompletion?(.failure(error))
         onCompletion = nil
+        currentNonce = nil
     }
 
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
@@ -143,6 +175,11 @@ private final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerD
         return windows.first(where: \.isKeyWindow) ?? windows.first ?? ASPresentationAnchor()
     }
 }
+
+// The authorization callback fired without the nonce generated for that same request — should
+// never happen (both call sites set it right before performRequests()/calling body), but surfaces
+// as an ordinary error instead of force-unwrapping if it ever did.
+private struct AppleSignInNonceMissing: Error {}
 
 #Preview {
     VStack(spacing: 20) {

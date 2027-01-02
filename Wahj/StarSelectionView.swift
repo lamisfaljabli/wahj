@@ -135,7 +135,15 @@ struct StarSelectionView: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, selectedTab == nil && !purpose.offersOptionalHabit ? 24 : 0)
 
-                // Choosing the next star: adding a habit is offered, never required.
+                // Choosing the next star: adding a habit is offered, never required. Unlike the
+                // main button above, this one never needs validSelection: once every constellation
+                // is complete there's nothing left to preview or confirm (openIndices is empty,
+                // so validSelection is always false), but a new habit can still be added against
+                // the existing selectedStar — completed stars keep earning surplus points
+                // (HabitProgress.Constellations.surplus), they just don't light anything new. Tying
+                // this button to validSelection made it silently do nothing once all stars were
+                // finished (2027-01-02 fix): confirmSelection() is always safe to call (a no-op
+                // with no preview or when switching isn't allowed), so this only needs to open Add Habit.
                 if purpose.offersOptionalHabit {
                     Button(byGender(male: String(localized: "أضف عادة جديدة"), female: String(localized: "أضيفي عادة جديدة"))) {
                         confirmSelection()
@@ -144,7 +152,6 @@ struct StarSelectionView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(pink)
                     .frame(minHeight: 44)
-                    .disabled(!validSelection)
                     .padding(.bottom, selectedTab == nil ? 16 : 0)
                 }
 
@@ -682,7 +689,9 @@ struct ConstellationDrawing: View {
     // same way to every constellation without touching anyone's point data. The bulge direction
     // alternates by edge index so a multi-segment path doesn't bow the same way all along it,
     // which would look mechanical rather than flowing.
-    private func curvedLine(from a: CGPoint, to b: CGPoint, edgeIndex: Int) -> Path {
+    // `private` removed only so the launch intro (Lamis/LaunchIntroView.swift) can draw the same
+    // earned lines; behavior is unchanged (UX audit Step 4, 2026-12-28).
+    func curvedLine(from a: CGPoint, to b: CGPoint, edgeIndex: Int) -> Path {
         Path { path in
             path.move(to: a)
             let dx = b.x - a.x, dy = b.y - a.y
@@ -815,14 +824,16 @@ struct ConstellationDrawing: View {
     // MARK: - Lighting along the path
 
     // How much of edge i is lit (0...1). The whole path is split evenly between the edges.
-    private func edgeFill(_ i: Int) -> Double {
+    // `private` removed for the launch intro, same as curvedLine above; unchanged otherwise.
+    func edgeFill(_ i: Int) -> Double {
         guard !locked else { return 0 }
         let along = min(max(progress, 0), 1) * Double(edges.count)
         return min(max(along - Double(i), 0), 1)
     }
 
     // A star lights up when the light reaches it.
-    private func isStarLitAlongPath(_ star: Int) -> Bool {
+    // `private` removed for the launch intro, same as curvedLine above; unchanged otherwise.
+    func isStarLitAlongPath(_ star: Int) -> Bool {
         guard !locked, progress > 0 else { return false }
         if progress >= 1 { return true }
         // A cluster without lines (الثريا): its stars light one by one, evenly, in order.

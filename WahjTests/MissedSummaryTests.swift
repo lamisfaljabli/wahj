@@ -91,7 +91,7 @@ struct MissedSummaryTests {
         // Afterwards only Run (also missed the day before) is still asked about, on one screen.
         store.showNextMissed()
         #expect(store.missedSummary?.habits.map(\.id) == [s.run.id])
-        #expect(!store.canUseSaver)
+        #expect(store.canUseSaver)                                  // one of two restores used, one left
     }
 
     @Test func restartingFromTheScreenRestartsOnlyTheHabitsShown() {
@@ -128,8 +128,8 @@ struct MissedSummaryTests {
         let reopened = HabitStore(testHabits: habits, defaults: defaults)
         reopened.checkForNewDay()
         #expect(reopened.missedSummary == nil)
-        #expect(!reopened.canUseSaver)
-        reopened.useSaver(s.read)                                    // can't restore twice
+        #expect(reopened.canUseSaver)                                // one of two restores used, one left
+        reopened.useSaver(s.read)                                    // but nothing left missed to restore
         let yesterday = DayKey.key(for: daysAgo(1))
         #expect(reopened.log.forgiven.filter { $0.day == yesterday }.count == 2)
         #expect(streak(reopened, s.read) == 2 && streak(reopened, s.walk) == 3)

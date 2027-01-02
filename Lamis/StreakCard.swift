@@ -66,14 +66,14 @@ struct StreakCard: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text(byGender(male: String(localized: "تقدر ترجّع الستريك مرة وحدة في الشهر."),
-                                  female: String(localized: "تقدرين ترجّعين الستريك مرة وحدة في الشهر.")))
+                    Text(byGender(male: String(localized: "تقدر ترجّع الستريك مرتين في الشهر."),
+                                  female: String(localized: "تقدرين ترجّعين الستريك مرتين في الشهر.")))
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
                 } else {
                     // Already used this month: said once, without a button that can't work.
-                    Text("استخدمت فرصة هذا الشهر، وترجع لك أول الشهر الجاي.")
+                    Text("استخدمت فرصك هذا الشهر، وترجع لك أول الشهر الجاي.")
                         .font(.footnote)
                         .foregroundStyle(AppTheme.textSecondary)
                         .multilineTextAlignment(.center)
@@ -96,10 +96,10 @@ struct StreakCard: View {
             Button("إلغاء", role: .cancel) { }
         } message: {
             if let restoreDay {
-                Text("يرجّع يوم \(restoreDay.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(appLocale))) لكل عاداتك، ويبقى الستريك.")
+                Text("نعتبر يوم \(restoreDay.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(appLocale))) يوم مكتمل لكل عاداتك، ويستمر الستريك.")
             } else {
-                Text(byGender(male: String(localized: "تقدر ترجّع الستريك مرة وحدة في الشهر."),
-                              female: String(localized: "تقدرين ترجّعين الستريك مرة وحدة في الشهر.")))
+                Text(byGender(male: String(localized: "تقدر ترجّع الستريك مرتين في الشهر."),
+                              female: String(localized: "تقدرين ترجّعين الستريك مرتين في الشهر.")))
             }
         }
     }

@@ -130,7 +130,20 @@ struct JourneySyncReliabilityTests {
         (CKError(.permissionFailure), "ما عندك صلاحية لهذي الرحلة.")
     ]
 
+    // `syncFailures` only lists each message's masculine form (friendsErrorMessage's network-
+    // unavailable case is gendered via byGender) — pinning UserGender here the same way
+    // Phase4VisualTests.habitsLeftWording does keeps this deterministic regardless of whatever
+    // UserGender.current happens to be on the machine running it (2026-12-30: traced this
+    // exact failure to a simulator with a real "أنثى" choice saved from earlier manual testing).
     @Test func completionSyncFailuresUseTheAppsMessagesNotICloudText() throws {
+        let defaults = UserDefaults.standard
+        let existingGender = defaults.string(forKey: UserGender.storageKey)
+        defaults.removeObject(forKey: UserGender.storageKey)
+        defer {
+            if let existingGender { defaults.set(existingGender, forKey: UserGender.storageKey) }
+            else { defaults.removeObject(forKey: UserGender.storageKey) }
+        }
+
         let english = try #require(Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
         for (error, arabic) in syncFailures {
             let shown = friendsErrorMessage(error)

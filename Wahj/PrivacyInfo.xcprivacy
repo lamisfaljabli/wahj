@@ -2,13 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Wahj's privacy manifest (required by the App Store).
-  - No tracking and no tracking domains: Wahj has no ads, analytics or third-party SDKs.
+  - No tracking, no tracking domains, no ads/analytics SDK: Wahj links FirebaseAuth, FirebaseCore,
+    FirebaseFirestore, GoogleSignIn and GoogleSignInSwift (Update 1, for Friends only) — third-party
+    SDKs, but not analytics/ad/tracking ones (no FirebaseAnalytics/GoogleAppMeasurement product is
+    linked to the Wahj target; confirmed against Wahj.xcodeproj/project.xcproj's package-product-members,
+    2027-01). Each of those SDKs ships its own PrivacyInfo.xcprivacy, merged into the app's report by
+    Xcode automatically — this file only covers Wahj's own first-party code.
   - Required-reason APIs: only UserDefaults (settings and per-account preferences, read and
     written by Wahj itself; no App Group), reason CA92.1.
-  - Collected data: none. Habits and progress live on the device and in the user's private
-    iCloud database, which the developer can't access; the public iCloud database holds only
-    journey IDs and share links for invites. Keep this in step with App Store Connect's
-    App Privacy answers.
+  - Collected data: personal habits/progress live on the device and in the user's private iCloud
+    database, which the developer can't access. Friends (Update 1) uses a Firebase UID (created by
+    exchanging the existing Apple/Google sign-in credential — see Lamis/FirebaseIdentity.swift) and,
+    for the display name, the first name Apple/Google already share; declared below as User ID and
+    Name. Wahj's own code never reads, stores or displays email, phone number or location, even
+    though Apple/Google Sign-In's own SDKs are capable of handling those (see their own manifests).
+    Keep this in step with App Store Connect's App Privacy answers — that questionnaire is a
+    separate, manually-answered disclosure, not generated from this file.
 -->
 <plist version="1.0">
 <dict>
@@ -17,7 +26,32 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeName</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

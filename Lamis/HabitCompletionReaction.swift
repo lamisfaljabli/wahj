@@ -15,6 +15,14 @@ struct HabitCompletionReaction: View {
         Group {
             if isShowing {
                 AnimatedStar(imageName: "starWink", size: size)
+                    // AnimatedStar layers a shadow, a radial-gradient glow, and its own
+                    // scale/rotation/offset on top of the image — separate render passes. Without
+                    // this, the transition below faded each of those layers independently instead
+                    // of the star as one flattened unit, which is what showed as a brief glitch
+                    // right as Najima appeared on a physical device (2027-01-02 fix) — the same
+                    // compositing-order issue Wahj/AddHabitView.swift's save button already works
+                    // around for its own shadow+text layering.
+                    .compositingGroup()
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }

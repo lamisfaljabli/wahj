@@ -125,7 +125,7 @@ struct AccountSection: View {
                         .foregroundStyle(AppTheme.error)
                         .frame(width: 32, height: 32)
                         .background(AppTheme.error.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-                    Text(String(localized: "مساحة iCloud ممتلئة. فضّي مساحة من إعدادات الجوال وحاول مرة ثانية."))
+                    Text(String(localized: "مساحة حساب iCloud ممتلئة. يحتاج تفضية مساحة من إعدادات iCloud، وبعدها إعادة المحاولة."))
                         .font(.caption)
                         .foregroundStyle(AppTheme.error)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,7 +162,9 @@ struct AccountSection: View {
                 .accessibilityHint("يحذف حسابك وبياناتك نهائيًا")
             }
         }
-        .task { iCloudConnected = await AppIdentity.iCloudRecordName() != nil }
+        .task {
+            iCloudConnected = await AppIdentity.iCloudRecordName() != nil
+        }
         .confirmationDialog("حذف الحساب نهائيًا؟", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("حذف الحساب نهائيًا", role: .destructive, action: deleteAccount)
             Button("إلغاء", role: .cancel) {}

@@ -103,9 +103,13 @@ The allowed client IDs must be checked against an explicit `APPLE_CLIENT_IDS` al
 - Preserve all existing features, UI, themes, calculations and teammate contributions. The Purple theme stays exactly as it is; new themes are additional choices.
 - Points, stars and streaks are always computed from the completion log (`Shared/HabitProgress.swift`). Don't change those rules without approval.
 
-## Backend (Firebase → Apple)
+## Backend: personal data on Apple, Friends on Firebase (reconciled 2026-12-28)
 
-- Replace Firebase with Apple's native technologies: SwiftData, CloudKit (private database, sharing, subscriptions), iCloud identity and Apple notifications.
-- Keep backups and rollback (the old storage is still written) until the migration is verified.
-- Don't delete Firebase resources or user data, don't promote the CloudKit schema to Production, and don't perform destructive actions without Lamis's explicit approval.
-- CloudKit container: `iCloud.com.Lamis-AlJabli.wahj`. Bundle ID: `com.Lamis-AlJabli.wahj`.
+Wahj uses two separate backends on purpose, split by data ownership — not a single migration in one direction:
+
+- **Personal habits stay on Apple's native technologies**: SwiftData, private CloudKit sync, iCloud identity. This part of the original Firebase → Apple migration is complete and is not reopened. CloudKit container: `iCloud.com.Lamis-AlJabli.wahj`. Bundle ID: `com.Lamis-AlJabli.wahj`.
+- **Friends / shared journeys are moving from CloudKit to Firebase/Firestore.** Reason: CloudKit sharing made Friends depend on each member's own iCloud account/storage being available; Firebase/Firestore lets both Apple and Google users use Friends through one native-credential exchange (see `Lamis/FirebaseIdentity.swift`), independent of iCloud account status, iCloud storage, or personal CloudKit sync health. This is the current intended direction, not a parked experiment — do not revert it without Lamis's explicit decision.
+- Sign-in into Firebase is always a credential exchange of the *same* native Apple/Google sign-in already used for personal data — never a second, separate sign-in screen, and never email/password (the original teammate implementation on `main` used email/password; that approach is not carried forward).
+- **Current project: `wahj-a5a66`** (Firebase project "Wahj", under the `wahj.support@gmail.com` account), matching the current bundle ID `com.Lamis-AlJabli.wahj`. This is the Firebase project for all Friends/Firestore work (confirmed 2027-01-01). The older `wahj-ad44b` (registered under the previous teammate's bundle ID `com.ghalaalshreef.wahj`) is a **separate, legacy project** belonging to that earlier app identity — it is kept only so old invite links (`wahj-ad44b.web.app` / `.firebaseapp.com`) still resolve, and the current app is not migrated back to it. Do not create any *additional* new Firebase project, change Firebase/Google account settings, or enable billing (Blaze) without Lamis's explicit approval. Firestore rules/indexes deploys still require her explicit approval each time (a prior approval for one deploy does not carry forward to later ones).
+- Don't delete Firebase resources or user data, don't promote the CloudKit schema to Production, and don't touch CloudKit shared data as part of this work.
+- Personal habit storage/ownership must never be touched by Friends backend work — the two systems are independent by design (`FirebaseIdentity.swift`'s own header states this explicitly).

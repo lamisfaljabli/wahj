@@ -23,12 +23,30 @@ struct WeekDaysView: View {
                         }
                     }
                 }
-                .onAppear {
-                    proxy.scrollTo(selectedDayID, anchor: .center)
-                }
+                .onAppear { scrollToSelected(proxy) }
+                // 2026-12-30: on a real account, `days` starts short (habits haven't loaded yet
+                // when this view first appears) and only later grows back to the account's real
+                // history — `onAppear` already fired by then, so without this the strip is left
+                // scrolled to the now-much-earlier leading day instead of today. Re-scrolls
+                // whenever the range's start actually changes, not on every habit-count change.
+                .onChange(of: days.first?.id) { _, _ in scrollToSelected(proxy) }
             }
         }
         .frame(height: 86)
+    }
+
+    // B1 (final work order): a plain `scrollTo` right on `onAppear`/`onChange` is a known SwiftUI
+    // timing gap — called before this ScrollView has actually measured its content (especially
+    // this deep: HomeView's own ScrollView > WeekDaysView's GeometryReader > this one), it can
+    // silently do nothing, leaving the strip at its default RTL leading edge — `days.first`
+    // onward, i.e. the account's oldest visible days, not today. The immediate call stays (it did
+    // work some of the time); the deferred one on the next run-loop turn is the actual fix,
+    // after this ScrollView has had a chance to lay out.
+    private func scrollToSelected(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo(selectedDayID, anchor: .center)
+        DispatchQueue.main.async {
+            proxy.scrollTo(selectedDayID, anchor: .center)
+        }
     }
 
     private func dayButton(_ day: DailyDashboard) -> some View {

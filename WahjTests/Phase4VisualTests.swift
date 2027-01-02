@@ -20,7 +20,9 @@ struct Phase4VisualTests {
     // The motion lives in StarOrbit, so every Najima-in-orbit place gets it, with Reduce Motion respected.
     @Test func najimaMovesAlongHerOrbitEverywhere() throws {
         let orbit = try source("Wahj/SpaceBackground.swift")
-        #expect(orbit.contains(".offset(reduceMotion ? .zero : centerOffset(planetAngle))"))
+        // 2026-12-30 (A1, second pass): centerOffset grew a `progress:` parameter so the welcome
+        // handoff can grow the orbit in from zero amplitude — only the call's presence matters here.
+        #expect(orbit.contains(".offset(reduceMotion ? .zero : centerOffset(planetAngle"))
         for file in ["Wahj/ContentView.swift", "Lamis/GuidedOnboarding.swift", "Lamis/OnboardingFinish.swift",
                      "Lamis/MissedHabitView.swift"] {
             #expect(try source(file).contains("StarOrbit {"), "\(file) doesn't use the shared orbit")
@@ -43,8 +45,22 @@ struct Phase4VisualTests {
         #expect(!missed.contains(".foregroundStyle(Theme.pink)\n                            .multilineTextAlignment(.center)"))
     }
 
-    // Najima's word on Home, with Arabic number agreement and an English version.
+    // Najima's word on Home, with Arabic number agreement and an English version. The n<=0 case
+    // alone depends on UserGender.current (byGender's masculine-default fallback) — which reads
+    // the real UserDefaults.standard "userGender" key, not an isolated instance, since
+    // UserGender itself always reads .standard. Confirmed (2026-12-30) this test was failing on
+    // a simulator that had a real "أنثى" choice saved from earlier manual app testing, not from
+    // any code defect — pinning the key here makes the assertion deterministic regardless of
+    // whatever this device's own UserGender happens to be.
     @Test func habitsLeftWording() {
+        let defaults = UserDefaults.standard
+        let existing = defaults.string(forKey: UserGender.storageKey)
+        defaults.removeObject(forKey: UserGender.storageKey)
+        defer {
+            if let existing { defaults.set(existing, forKey: UserGender.storageKey) }
+            else { defaults.removeObject(forKey: UserGender.storageKey) }
+        }
+
         #expect(habitsLeftText(0, arabic: true) == "خلصت عادات اليوم")
         #expect(habitsLeftText(1, arabic: true) == "باقي لك عادة")
         #expect(habitsLeftText(2, arabic: true) == "باقي لك عادتين")

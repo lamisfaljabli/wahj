@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 // Settings (Phase 3, Stage D): four sections, each with a one-line explanation: Look (color
 // theme and light/dark, unchanged), Account, Notifications and language, About Wahj (replay the
@@ -8,6 +9,8 @@ struct SettingsView: View {
     @AppStorage("appearance", store: .standard) private var appearance = Appearance.dark
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    // Apple's native "rate the app" prompt; the system decides if anything actually shows.
+    @Environment(\.requestReview) private var requestReview
     // Device-level like the appearance: which language Wahj uses.
     @AppStorage(AppLanguage.storageKey, store: .standard) private var language = AppLanguage.arabic
 
@@ -48,7 +51,7 @@ struct SettingsView: View {
                 header
 
                 // Look: light or dark (the Navy color theme was removed in Phase 4).
-                section(title: String(localized: "الشكل"), note: String(localized: "فاتح أو داكن، أو حسب جوالك")) {
+                section(title: String(localized: "المظهر")) {
                     HStack(spacing: 10) {
                         // Match device, Light or Dark (Wahj starts in Dark). The onboarding's own
                         // appearance page was replaced by ذكر / أنثى on 2026-12-12, so all three live here.
@@ -67,17 +70,17 @@ struct SettingsView: View {
                     NavigationLink {
                         StatsView()
                     } label: {
-                        row(icon: "chart.bar.fill", title: String(localized: "شوف تقدمك")) { chevron }
+                        row(icon: "chart.bar.fill", title: byGender(male: String(localized: "شوف تقدمك"), female: String(localized: "شوفي تقدمك"))) { chevron }
                     }
                     .buttonStyle(.plain)
                 }
 
                 // Account (Ghala): who is signed in, and sign out
-                section(title: String(localized: "الحساب"), note: String(localized: "اسمك وطريقة مخاطبتك وتسجيل الدخول وحذف الحساب")) {
+                section(title: String(localized: "الحساب")) {
                     VStack(alignment: .leading, spacing: 14) {
-                        // How Nujaima addresses you in Arabic (ذكر / أنثى).
+                        // How Nujaima addresses you in Arabic (مذكر / مؤنث).
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("المخاطبة")
+                            Text("صيغة المخاطبة")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Theme.text)
                             GenderChoice(selection: $gender, height: 46)
@@ -86,7 +89,7 @@ struct SettingsView: View {
                     }
                 }
 
-                section(title: String(localized: "التنبيهات واللغة"), note: String(localized: "تذكيرات نجيمة ولغة التطبيق")) {
+                section(title: String(localized: "التنبيهات واللغة")) {
                     VStack(spacing: 0) {
                         Button {
                             openNotifications()
@@ -114,7 +117,7 @@ struct SettingsView: View {
                     }
                 }
 
-                section(title: String(localized: "عن وهج"), note: String(localized: "تعريف التطبيق والتواصل معنا")) {
+                section(title: String(localized: "عن وهج")) {
                     VStack(spacing: 0) {
                         Button { isReplayingIntro = true } label: {
                             row(icon: "sparkles", title: byGender(male: String(localized: "شوف التعريف مرة ثانية"), female: String(localized: "شوفي التعريف مرة ثانية"))) { chevron }
@@ -132,18 +135,34 @@ struct SettingsView: View {
 
                         Divider().overlay(Theme.border)
 
-                        // تواصل معنا: نموذج الموقع الحقيقي (Formspree)، يفتح داخل التطبيق بدون
-                        // إعادة بنائه — يحافظ على التحقق والتأكيد والحماية من البوتات كما هي
-                        // (2026-12-27). يختلف عن «البريد الإلكتروني» تحته.
+                        // Help us improve Wahj: the real website form (Formspree), opened in-app
+                        // without rebuilding it — keeps its own validation, confirmation and bot
+                        // protection as-is (2026-12-27). A normal row now, same style as every
+                        // other row here (was a plain caption above "تواصل معنا" until it was
+                        // promoted to its own tappable row and "تواصل معنا" took over the direct
+                        // email action below).
                         Button { isShowingContactForm = true } label: {
-                            row(icon: "bubble.left.and.bubble.right", title: String(localized: "تواصل معنا")) { chevron }
+                            row(icon: "bubble.left.and.bubble.right",
+                                title: byGender(male: String(localized: "ساعدنا نحسّن وهج"),
+                                                female: String(localized: "ساعدينا نحسّن وهج"))) { chevron }
                         }
                         .buttonStyle(.plain)
 
                         Divider().overlay(Theme.border)
 
+                        // تواصل معنا: يفتح البريد مباشرة (دمج مع ما كان اسمه «البريد الإلكتروني»،
+                        // المحذوف الآن — نفس الفعل، صف واحد بدل اثنين).
                         Button(action: contactUs) {
-                            row(icon: "envelope", title: String(localized: "البريد الإلكتروني")) { chevron }
+                            row(icon: "envelope", title: String(localized: "تواصل معنا")) { chevron }
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().overlay(Theme.border)
+
+                        // Apple's own in-app review sheet decides whether anything actually shows
+                        // (it's frequency-limited by the system) — this never promises a prompt.
+                        Button { requestReview() } label: {
+                            row(icon: "star.fill", title: byGender(male: String(localized: "قيّم وهج"), female: String(localized: "قيّمي وهج"))) { chevron }
                         }
                         .buttonStyle(.plain)
 
@@ -180,6 +199,10 @@ struct SettingsView: View {
         }
         .scrollIndicators(.hidden)
         .background { StarryBackground() }
+        // Settings and everything pushed from it (Progress, Language, Privacy, Terms) are
+        // secondary/detail screens, not one of the four main destinations — the shared tab bar
+        // hides while any of them is showing (Lamis/RootView.swift), the same as My Sky.
+        .hidesTabBar()
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.layoutDirection, appLayoutDirection)
         .animation(.snappy, value: appearance)
@@ -260,16 +283,19 @@ struct SettingsView: View {
         }
     }
 
-    // A titled group inside a rounded card.
-    private func section<Content: View>(title: String, note: String, @ViewBuilder content: () -> Content) -> some View {
+    // A titled group inside a rounded card. `note` is optional: only the sections that still
+    // need a one-line explanation (Progress) keep one.
+    private func section<Content: View>(title: String, note: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(Theme.text)
-                Text(note)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.text.opacity(0.6))
+                if let note {
+                    Text(note)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.text.opacity(0.6))
+                }
             }
             content()
                 .padding(14)
@@ -355,6 +381,7 @@ struct LanguageSelectionView: View {
         }
         .scrollIndicators(.hidden)
         .background { StarryBackground() }
+        .hidesTabBar()
         .toolbar(.hidden, for: .navigationBar)
         .environment(\.layoutDirection, appLayoutDirection)
     }

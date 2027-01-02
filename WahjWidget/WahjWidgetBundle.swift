@@ -12,5 +12,6 @@ import SwiftUI
 struct WahjWidgetBundle: WidgetBundle {
     var body: some Widget {
         WahjWidget()
+        WahjStreakWidget()
     }
 }

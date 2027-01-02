@@ -100,7 +100,7 @@ struct DayCountTextTests {
     }
 
     @Test func returningAfterThreeOrMoreDaysOverridesTheNormalGreeting() {
-        let away = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: 5)
+        let away = homeGreeting(isMorning: true, name: "", dayKey: "2026-12-10", streakDays: 1, daysSinceLastOpen: 5, arabic: true)
         // Gender-dependent wording (UserGender.current isn't isolated per test), and String(localized:)
         // interpolation can wrap substitutions in invisible bidi-isolate marks: check by substring,
         // not exact equality, the same reason the milestone test below does too.
@@ -112,8 +112,23 @@ struct DayCountTextTests {
         #expect(normal != "اشتقنا لك")
     }
 
+    // Afternoon (2027-01-02 fix): neither isMorning nor isEvening — used to fall straight into the
+    // evening bucket by elimination, showing night-flavored lines ("ليلتك نور") in the afternoon.
+    @Test func afternoonGetsItsOwnWordingNotMorningOrEvening() {
+        let line = homeGreeting(isMorning: false, isEvening: false, name: "", dayKey: "2026-12-10",
+                                streakDays: 1, daysSinceLastOpen: nil, arabic: true)
+        #expect(!line.contains("صباح") && !line.contains("صباحك"))
+        #expect(!line.contains("مساء") && !line.contains("ليلتك") && !line.contains("كان يومك"))
+    }
+
+    @Test func eveningStillGetsItsOwnWordingWhenExplicitlyFlagged() {
+        let line = homeGreeting(isMorning: false, isEvening: true, name: "", dayKey: "2026-12-10",
+                                streakDays: 1, daysSinceLastOpen: nil, arabic: true)
+        #expect(line.contains("مساء") || line.contains("ليلتك") || line.contains("كان يومك"))
+    }
+
     @Test func aStreakMilestoneOverridesTheNormalGreetingToo() {
-        let line = homeGreeting(isMorning: false, name: "لمياء", dayKey: "2026-12-10", streakDays: 7, daysSinceLastOpen: nil)
+        let line = homeGreeting(isMorning: false, name: "لمياء", dayKey: "2026-12-10", streakDays: 7, daysSinceLastOpen: nil, arabic: true)
         #expect(line.hasPrefix("ستريكك"))
         #expect(line.contains("يا سلام عليك"))
     }

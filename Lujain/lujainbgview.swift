@@ -52,19 +52,25 @@ struct HomeView: View {
         let start = min(saturday, max(monthAgo, firstHabit ?? saturday))
         let count = (calendar.dateComponents([.day], from: start, to: saturday).day ?? 0) + 7
 
-        return (0..<count).compactMap { offset in
-            calendar.date(byAdding: .day, value: offset, to: start).map { dashboard(for: $0) }
-        }
+        let dates = (0..<count).compactMap { offset in calendar.date(byAdding: .day, value: offset, to: start) }
+        // One Timeline per habit, built once for this whole range and reused for every day in it
+        // (2026-12-30 investigation: this computed property is read twice per draw — once for
+        // `selectedDay`, once for `WeekDaysView` — and was rebuilding a Timeline per habit per day).
+        let dueByDate = store.dueHabitIDs(for: dates)
+        return dates.map { dashboard(for: $0, dueIDs: dueByDate[$0]) }
     }
 
-    // Habits due that day (its weekdays, after it started, journey not finished before it), in the saved order.
-    private func dueHabits(on date: Date) -> [DashboardHabit] {
+    // Habits due that day (its weekdays, after it started, journey not finished before it), in the
+    // saved order. `dueIDs`, when supplied, is a precomputed due-set for this exact date (see
+    // `days` above); nil (the default) falls back to asking HabitStore per habit, exactly as before
+    // — used by the single-date call from `toggle(_:)`, where there's no range to reuse across.
+    private func dueHabits(on date: Date, dueIDs: Set<UUID>? = nil) -> [DashboardHabit] {
         let calendar = Calendar.current
         let editable = store.canEditCompletion(on: date)
         let isFuture = calendar.startOfDay(for: date) > store.today
         let isToday = calendar.isDateInToday(date)
         return store.habits
-            .filter { !$0.isDemoData && store.isDue($0, on: date) }
+            .filter { !$0.isDemoData && (dueIDs?.contains($0.id) ?? store.isDue($0, on: date)) }
             .map { habit in
                 let done = store.isCompleted(habit, on: date)
                 return DashboardHabit(
@@ -82,11 +88,11 @@ struct HomeView: View {
             }
     }
 
-    private func dashboard(for date: Date) -> DailyDashboard {
+    private func dashboard(for date: Date, dueIDs: Set<UUID>? = nil) -> DailyDashboard {
         let calendar = Calendar.current
         let dayIndex = Habit.dayIndex(of: date)
         // Unfinished first, completed after (Lamis/HomeHabitOrder.swift).
-        let habits = HomeHabitOrder.arrange(dueHabits(on: date), held: heldHabits[DayKey.key(for: date)] ?? [:])
+        let habits = HomeHabitOrder.arrange(dueHabits(on: date, dueIDs: dueIDs), held: heldHabits[DayKey.key(for: date)] ?? [:])
 
         let hour = calendar.component(.hour, from: .now)
         let dayLetters = [String(localized: "س"), String(localized: "ح"), String(localized: "ن"), String(localized: "ث"), String(localized: "ر"), String(localized: "خ"), String(localized: "ج")]
@@ -96,10 +102,15 @@ struct HomeView: View {
         let dayKey = DayKey.key(for: date)
         let greeting: String
         if calendar.isDateInToday(date) {
-            greeting = homeGreeting(isMorning: hour < 12, name: displayName, dayKey: dayKey,
+            // Three periods, not two: hour < 12 is morning, hour >= 20 is evening (the same
+            // boundary Shared/WidgetSnapshot.swift's NajimaMood already uses), and everything
+            // between is afternoon — previously anything not-morning fell straight to the evening
+            // wording, so the afternoon showed night-flavored lines like "ليلتك نور" (2027-01-02 fix).
+            greeting = homeGreeting(isMorning: hour < 12, isEvening: hour >= 20, name: displayName, dayKey: dayKey,
                                     streakDays: store.appStreak, daysSinceLastOpen: daysSinceLastOpen)
         } else {
-            let plain = hour < 12 ? String(localized: "صباح الخير") : String(localized: "مساء الخير")
+            let plain = hour < 12 ? String(localized: "صباح الخير")
+                : hour >= 20 ? String(localized: "مساء الخير") : String(localized: "عسى يومك حلو")
             greeting = displayName.isEmpty ? plain : String(localized: "\(plain) يا \(displayName)")
         }
 
@@ -126,7 +137,11 @@ struct HomeView: View {
 
     // Never added a single real habit yet, on any day — reused by both the empty-state
     // card swap and dayNote(for:) below, so the two stay in agreement by construction.
-    private var hasRealHabits: Bool { !store.habits.filter { !$0.isDemoData }.isEmpty }
+    // HabitStore.hasRealHabits(in:) is the exact same formula, reused rather than duplicated so
+    // the launch intro's own no-habits decision can never drift from Home's again (2026-12-30
+    // evaluation: it previously used `points > 0`, which disagreed with Home for anyone with a
+    // habit and 0 points).
+    private var hasRealHabits: Bool { HabitStore.hasRealHabits(in: store.habits) }
 
     // The chosen constellation (from «اختار نجمتك»).
     private var constellationIndex: Int {
@@ -231,9 +246,13 @@ struct HomeView: View {
                 // restore, or that this month's was used, as when it first appeared.
                 onRestoreStreak: store.streakRestoreDay != nil ? { store.isStreakCardRequested = true } : nil
             )
-            // الإعدادات (المظهر، الحساب وتسجيل الخروج) في الزاوية المقابلة للتحية
+            // الإعدادات (المظهر، الحساب وتسجيل الخروج) في الزاوية المقابلة للتحية، وبجنبها
+            // اختصار لصفحة التقدم (Lamis/ProgressShortcutButton.swift، UX audit).
             .overlay(alignment: .topTrailing) {
-                SettingsButton()
+                HStack(spacing: 10) {
+                    ProgressShortcutButton()
+                    SettingsButton()
+                }
             }
 
             ScrollView {
@@ -278,6 +297,11 @@ struct HomeView: View {
         .padding(.top, 25)
         // The tab bar is drawn once by RootView (Lamis/RootView.swift), so it stays still between tabs.
         .padding(.bottom, 8)
+        // A3 (final work order): the returning-with-habits launch intro waits for this, capped at
+        // 1.2s, before starting the word's dissolve — so the freeze (whatever still causes it)
+        // can never eat the dissolve/flight frames again. Fires once, the first time Home's own
+        // content actually appears, never guessed from a fixed delay.
+        .onAppear { LaunchIntroCoordinator.shared.setHomeFirstDrawReady() }
     }
 
     // «عاداتك اليوم» only on today; another day shows its name («عادات الأحد»).
@@ -329,8 +353,8 @@ struct DashboardHeader: View {
                 .foregroundStyle(AppTheme.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-                // يبعد عن زر الإعدادات اللي في نفس السطر
-                .padding(.trailing, 52)
+                // يبعد عن زري الإعدادات والتقدم اللي في نفس السطر
+                .padding(.trailing, 106)
 
             Text(dateText)
                 .font(.headline)
@@ -341,8 +365,8 @@ struct DashboardHeader: View {
                 if let onRestoreStreak {
                     Button(action: onRestoreStreak) { streakCapsule }
                         .buttonStyle(.plain)
-                        .accessibilityHint(byGender(male: String(localized: "تقدر ترجّع الستريك مرة وحدة في الشهر."),
-                                                    female: String(localized: "تقدرين ترجّعين الستريك مرة وحدة في الشهر.")))
+                        .accessibilityHint(byGender(male: String(localized: "تقدر ترجّع الستريك مرتين في الشهر."),
+                                                    female: String(localized: "تقدرين ترجّعين الستريك مرتين في الشهر.")))
                 } else {
                     streakCapsule
                 }
@@ -350,13 +374,28 @@ struct DashboardHeader: View {
                 Spacer(minLength: 0)
 
                 // Najima with how many of today's habits are left (Lamis/DayCountText.swift).
-                if let habitsLeft {
+                // 2026-12-30 evaluation: the returning launch's drawn Najayma flies to this exact
+                // spot and the approved design has the capsule open "around her" as she arrives —
+                // so the whole capsule (not just her star) stays hidden until
+                // `capsuleRevealReady` (LaunchIntroView.swift flips it as she's finishing her
+                // flight, same `cap` timing as the approved capsule-opening window), instead of
+                // sitting there with its own `starWink` the entire time she's still flying in.
+                if let habitsLeft, LaunchIntroCoordinator.shared.capsuleRevealReady {
                     HStack(spacing: 6) {
                         Image("starWink")
                             .resizable()
                             .scaledToFit()
                             .frame(width: 30, height: 30)
                             .accessibilityHidden(true)
+                            // A5 (final work order): the launch intro's drawn Najayma flies to
+                            // here — report the real center so it doesn't have to guess from a
+                            // fixed approximation.
+                            .onGeometryChange(for: CGPoint.self) { proxy in
+                                let frame = proxy.frame(in: .global)
+                                return CGPoint(x: frame.midX, y: frame.midY)
+                            } action: {
+                                LaunchIntroCoordinator.shared.setHomeCapsuleStarCenter(LaunchIntroReferenceSpace.convert($0))
+                            }
                         Text(habitsLeftText(habitsLeft))
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(AppTheme.textSecondary)
@@ -369,6 +408,7 @@ struct DashboardHeader: View {
                     .background(Theme.card, in: Capsule())
                     .overlay(Capsule().stroke(Theme.border, lineWidth: 1))
                     .accessibilityElement(children: .combine)
+                    .transition(.opacity.animation(.easeIn(duration: 0.32)))
                 }
             }
         }
@@ -428,16 +468,35 @@ struct FirstHabitPrompt: View {
 
     // No orbit (2026-12-27, her final direction): Najima floats alone with her soft gold
     // glow, nothing riding around her — calmer, nothing to compete with the text/button below.
+    // 2026-12-30 evaluation (second pass): the glow circle was never gated at all, so it stayed
+    // visible through the gap even once her image was hidden — both now wait for the same signal,
+    // which LaunchIntroView.swift flips the instant the drawn Najayma's own soft-fade finishes
+    // (`najimaHandoffReady`, timed to land before Home's title is readable), not whenever the
+    // whole intro happens to finish.
     private var najima: some View {
         ZStack {
-            Circle()
-                .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
-                                     center: .center, startRadius: 0, endRadius: 95))
-                .frame(width: 190, height: 190)
+            if LaunchIntroCoordinator.shared.najimaHandoffReady {
+                Circle()
+                    .fill(RadialGradient(colors: [AppTheme.gold.opacity(0.26), .clear],
+                                         center: .center, startRadius: 0, endRadius: 95))
+                    .frame(width: 190, height: 190)
 
-            AnimatedStar(imageName: "starWink", size: 112)
+                AnimatedStar(imageName: "starWink", size: 112)
+            }
         }
+        .frame(width: 190, height: 190)
         .accessibilityHidden(true)
+        .animation(.easeIn(duration: 0.12), value: LaunchIntroCoordinator.shared.najimaHandoffReady)
+        // Item 3 (approved pass, second iteration): the launch intro's no-habits ending fades out
+        // at this exact spot (not a fixed approximation) so it reads as one continuous character
+        // instead of a replacement — reported even while hidden (`najimaHandoffReady == false`),
+        // since the intro needs this position before the handoff happens, not after.
+        .onGeometryChange(for: CGPoint.self) { proxy in
+            let frame = proxy.frame(in: .global)
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: {
+            LaunchIntroCoordinator.shared.setHomeEmptyStateNajimaCenter(LaunchIntroReferenceSpace.convert($0))
+        }
     }
 
     private var text: some View {

@@ -128,7 +128,10 @@ struct LamisView: View {
                 Text("تنحذف العادة وتذكيراتها، وتبقى نقاطك ونجومك اللي جمعتها.")
             }
             // The tab bar tip waits until the sheet has closed, so it never shows over the form.
-            .sheet(isPresented: $isAddingHabit, onDismiss: WahjTips.closedAddHabit) {
+            // A closure, not the bare function reference: onDismiss's own type isn't @MainActor,
+            // so passing a main-actor-isolated method by reference needs this explicit call
+            // (still runs on the main actor in practice — SwiftUI calls onDismiss there).
+            .sheet(isPresented: $isAddingHabit, onDismiss: { WahjTips.closedAddHabit() }) {
                 AddHabitView()
             }
         }

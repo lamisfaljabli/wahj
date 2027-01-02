@@ -24,6 +24,16 @@ struct AddHabitView: View {
     // عند تمرير عادة، الصفحة تعدّلها بدل إضافة عادة جديدة.
     private let editing: Habit?
 
+    // Shared-journey creation mode (Mays/FriendsTab.swift "ابدأ عادة مع صديقة"): when set, this
+    // screen defines a brand-new habit for a shared journey instead of adding a personal one.
+    // Reuses this screen's name/icon/days UI as-is; never touches HabitStore.habits or
+    // store.add/update — the drafted fields are only ever handed to this closure, which the
+    // caller uses to create an independent shared-habit record (Shared/SharedJourneys.swift
+    // createJourney() → HabitStore.addSharedHabit()), never an existing or new personal habit.
+    // Reminders, daily goal and duration don't apply to shared habits (addSharedHabit always uses
+    // its own fixed defaults), so those sections are hidden in this mode.
+    private let onCreateShared: ((String, String, Set<Int>) -> Void)?
+
     @State private var habitName: String
     @State private var selectedIcon: String
 
@@ -63,12 +73,16 @@ struct AddHabitView: View {
     // The explanation came from saving (save when it closes), not from turning the reminder on.
     @State private var savesAfterExplanation = false
 
-    init(editing: Habit? = nil) {
+    init(editing: Habit? = nil, onCreateShared: ((String, String, Set<Int>) -> Void)? = nil) {
         self.editing = editing
+        self.onCreateShared = onCreateShared
         _habitName = State(initialValue: editing?.name ?? "")
         _selectedIcon = State(initialValue: editing?.icon ?? "book")
         _selectedDays = State(initialValue: editing?.days ?? Set(0...4))
-        _reminderEnabled = State(initialValue: editing?.reminderEnabled ?? true)
+        // Shared habits never have a reminder (HabitStore.addSharedHabit's own fixed default);
+        // the reminder section is hidden in this mode, so the notification-explanation flow
+        // below must never trigger for a toggle the person never saw or touched.
+        _reminderEnabled = State(initialValue: onCreateShared != nil ? false : (editing?.reminderEnabled ?? true))
         _reminderTime = State(
             initialValue: editing?.reminderTime
                 ?? Calendar.current.date(
@@ -97,7 +111,14 @@ struct AddHabitView: View {
     // Fixed when the sheet opens, so the label doesn't change at the moment of saving.
     @State private var isFirstHabit: Bool?
 
+    private var headerTitle: String {
+        if onCreateShared != nil { return String(localized: "عادة جديدة لرحلتكم") }
+        if editing != nil { return String(localized: "تعديل العادة") }
+        return byGender(male: String(localized: "أضف عادة"), female: String(localized: "أضيفي عادة"))
+    }
+
     private var saveButtonTitle: String {
+        if onCreateShared != nil { return String(localized: "التالي: اختيار النجمة") }
         if editing != nil { return String(localized: "حفظ") }
         return (isFirstHabit ?? store.habits.isEmpty)
             ? byGender(male: String(localized: "ابدأ رحلتك"), female: String(localized: "ابدئي رحلتك"))
@@ -165,16 +186,24 @@ struct AddHabitView: View {
                         if editing == nil {
                             suggestionsSection
                         }
+                        if onCreateShared != nil {
+                            sharedCreationNote
+                        }
                         nameSection
                         iconSection
                         daysSection
 
-                        reminderSection
-                            .padding(.top, 14)
+                        // Reminders/daily goal/duration don't apply to shared habits
+                        // (HabitStore.addSharedHabit's own fixed defaults) — hidden, not just
+                        // disabled, so nothing implies they'll be honored.
+                        if onCreateShared == nil {
+                            reminderSection
+                                .padding(.top, 14)
 
-                        dailyGoalSection
+                            dailyGoalSection
 
-                        durationSection
+                            durationSection
+                        }
                     }
                     .padding(.top, 12)
                     .padding(.bottom, 20)
@@ -246,7 +275,12 @@ struct AddHabitView: View {
             }
         }
         .confirmationDialog(byGender(male: String(localized: "تبي تطلع بدون حفظ؟"), female: String(localized: "تبين تطلعين بدون حفظ؟")), isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-            Button(byGender(male: String(localized: "اطلع بدون حفظ"), female: String(localized: "اطلعي بدون حفظ")), role: .destructive) { dismiss() }
+            // "عدم الحفظ" ("Don't Save", Apple's own system-dialog convention) replaces the earlier
+            // gendered "اطلع بدون حفظ"/"اطلعي بدون حفظ" (2027-01-02, her direction): paired with this
+            // dialog's own yes/no-shaped title ("تبي تطلع بدون حفظ؟"), a bare "لا" would read as "no,
+            // don't leave" — the opposite of what the destructive button does — so the label names
+            // the action itself instead of answering the title as a question.
+            Button(String(localized: "عدم الحفظ"), role: .destructive) { dismiss() }
             Button(byGender(male: String(localized: "كمل"), female: String(localized: "كملي")), role: .cancel) {}
         } message: {
             Text(byGender(male: String(localized: "التغييرات اللي سويتها ما راح تنحفظ."), female: String(localized: "التغييرات اللي سويتيها ما راح تنحفظ.")))
@@ -281,14 +315,15 @@ struct AddHabitView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("إغلاق")
 
-            Text(editing == nil ? byGender(male: String(localized: "أضف عادة"), female: String(localized: "أضيفي عادة")) : String(localized: "تعديل العادة"))
+            Text(headerTitle)
                 .scaledFont(size: 24, weight: .bold)
 
             Spacer()
 
             // Onboarding only: the first habit isn't required (Lamis, 2026-12-12). Skipping opens
-            // the app with no habits; habits are added later from عاداتي.
-            if editing == nil && !hasCompletedOnboarding {
+            // the app with no habits; habits are added later from عاداتي. Never applies to shared
+            // creation, which only ever opens from Friends, after onboarding.
+            if editing == nil && onCreateShared == nil && !hasCompletedOnboarding {
                 Button("تخطي") {
                     hasCompletedOnboarding = true
                     dismiss()
@@ -298,6 +333,14 @@ struct AddHabitView: View {
                 .frame(minHeight: 44)
             }
         }
+    }
+
+    // Shared-creation mode only: says plainly that this makes a new habit for the journey, not a
+    // pick-one-of-your-existing-habits step (the thing this screen replaced used to imply).
+    private var sharedCreationNote: some View {
+        Text(String(localized: "هذي عادة جديدة لرحلتكم المشتركة، وما لها علاقة بعاداتك الشخصية."))
+            .scaledFont(size: 13)
+            .foregroundStyle(AppTheme.text.opacity(0.7))
     }
 
     private var suggestionsSection: some View {
@@ -729,7 +772,19 @@ struct AddHabitView: View {
 
         let name = habitName.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if var habit = editing {
+        if let onCreateShared {
+            // Shared-journey creation: hands the drafted fields straight to the caller
+            // (Mays/FriendsTab.swift), which creates an independent shared-habit record —
+            // never store.add/update, so this never becomes or touches a personal habit.
+            // No dismiss() here: unlike every other mode, this AddHabitView is itself a pushed
+            // navigationDestination (FriendsTab's .chooseHabit), not a sheet. onCreateShared
+            // already pushes the next route (.chooseStar) onto the same path; calling dismiss()
+            // right after raced with that push and popped the just-appended route, landing on a
+            // black screen instead of the star-selection screen (2027-01-02 fix).
+            guard !didAddHabit else { return }
+            didAddHabit = true
+            onCreateShared(name, selectedIcon, selectedDays)
+        } else if var habit = editing {
             // التعديل يحافظ على التقدم ويغيّر الإعدادات فقط.
             habit.name = name
             habit.icon = selectedIcon

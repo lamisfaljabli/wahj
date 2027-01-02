@@ -65,7 +65,39 @@ extension Habit: ProgressTrackable {
 @Observable
 final class HabitStore {
     var habits: [Habit] = [] {
-        didSet { if canPersist { save() } }
+        didSet {
+            guard canPersist else { return }
+            if isBatchingSaves { pendingSaveAfterBatch = true } else { save() }
+        }
+    }
+    // One user action (a completion tap, an edit) can mutate `habits` several times in a row —
+    // each mutation used to trigger its own full SwiftData commit and UserDefaults re-encode,
+    // even though only the FINAL state after all of them ever needed to be persisted. Wrapping
+    // such an action in `batchingSaves` collapses that down to exactly one save at the end; the
+    // persisted result is identical, only the redundant in-between writes are skipped.
+    @ObservationIgnored private var isBatchingSaves = false
+    @ObservationIgnored private var pendingSaveAfterBatch = false
+
+    // `persisting: false` (toggleDone's own use, 2027-01-02 lag investigation): a plain
+    // completion tap/undo only ever changes todayCount, lastLogDate, and recompute()'s own
+    // completedDays/streakCount/lastCompletedDate — none of which PersonalStore.save(habits:)
+    // actually writes (see its copy(), which only tracks durable config fields; day-to-day
+    // progress is always recomputed fresh from StoredTap/StoredCompletion on load, never stored
+    // on StoredHabit itself). So this save was a guaranteed-empty `context.hasChanges == false`
+    // commit every single time — but getting there still meant a full, synchronous StoredHabit
+    // fetch on the main thread, on every tap, for nothing. Skipping it here removes that dead
+    // work without skipping anything that ever actually persisted; the completion itself still
+    // saves normally right after, via addCompletion/removeCompletion's own saveLog().
+    private func batchingSaves(persisting: Bool = true, _ body: () -> Void) {
+        let alreadyBatching = isBatchingSaves
+        isBatchingSaves = true
+        body()
+        guard !alreadyBatching else { return }
+        isBatchingSaves = false
+        if pendingSaveAfterBatch {
+            pendingSaveAfterBatch = false
+            if persisting { save() }
+        }
     }
     // True only while a signed-in account's data is loaded.
     @ObservationIgnored private var canPersist = false
@@ -113,6 +145,9 @@ final class HabitStore {
     private let storageKey = "savedHabits.v2"
     private let logKey = "habitLog.v1"
     private let saverKey = "lastStreakSaverDate"
+    // Each use this calendar month, kept alongside saverKey (which old code/tests still read as
+    // a plain "has this account used it at all" marker) — this is what the actual cap counts.
+    private let saverUsesKey = "streakSaverMonthlyUses"
 
     // Nothing is loaded until an account signs in; see activate(account:).
     init() {
@@ -218,12 +253,16 @@ final class HabitStore {
 
     // Opens the account's SwiftData storage. The first time, it imports the old storage
     // after writing a backup file; until that import is verified the old storage stays in use.
-    private func openPersonalStore(for accountID: String) {
+    // `prefetch` (2026-12-29): only ever non-nil from `activateColdLaunch`, which has already
+    // confirmed `store.isMigrated` itself before reading anything else in the background — so
+    // the one-time import-from-old-storage branch below is correctly skipped whenever a prefetch
+    // is present, never because of a race or a stale read.
+    private func openPersonalStore(for accountID: String, prefetch: PersonalStore.PersonalStorePrefetch? = nil) {
         guard let store = PersonalStore(owner: accountID) else { return }
         #if DEBUG
         startRestoreDelay()
         #endif
-        if !store.isMigrated {
+        if prefetch == nil, !store.isMigrated {
             var settings: [String: String] = [:]
             for key in ["displayName", "hasCompletedOnboarding", "selectedStarIndex", saverKey] {
                 if let value = defaults.object(forKey: key) { settings[key] = "\(value)" }
@@ -232,7 +271,8 @@ final class HabitStore {
                   store.importFromOldStorage(habits: habits, log: log,
                                              saverDate: defaults.object(forKey: saverKey) as? Date) else { return }
         }
-        let loaded = store.load(keepingLocalFieldsFrom: habits)
+        let loaded = prefetch.map { store.load(keepingLocalFieldsFrom: habits, prefetched: $0) }
+            ?? store.load(keepingLocalFieldsFrom: habits)
         habits = loaded.habits + habits.filter(\.isDemoData)
         log = loaded.log
         sync = store
@@ -278,7 +318,7 @@ final class HabitStore {
                 let from = Self.accountDefaults(for: previous)
                 let to = Self.accountDefaults(for: owner)
                 for key in ["displayName", "hasCompletedOnboarding", "selectedStarIndex", "sky.celebrated.v1",
-                            "sky.lastSeenPoints.v1", storageKey, logKey, saverKey]
+                            "sky.lastSeenPoints.v1", storageKey, logKey, saverKey, saverUsesKey]
                 where to.object(forKey: key) == nil {
                     if let value = from.object(forKey: key) { to.set(value, forKey: key) }
                 }
@@ -341,7 +381,11 @@ final class HabitStore {
         reloadTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            self?.receiveCloudData(.reload)
+            // .localChange, not .reload: this fires from .NSPersistentStoreRemoteChange, which
+            // Core Data posts for the device's OWN local commits (every ordinary habit
+            // completion), not only genuine cross-device CloudKit imports — see .localChange's
+            // own comment below for why that matters.
+            self?.receiveCloudData(.localChange)
         }
     }
 
@@ -352,6 +396,18 @@ final class HabitStore {
         static let reload = CloudArrival(rawValue: 1)
         static let downloadFinished = CloudArrival(rawValue: 2)
         static let imported = CloudArrival(rawValue: 4)
+        // A local persistent-store change only — scheduleCloudReload()'s own debounced reaction
+        // to .NSPersistentStoreRemoteChange, which Core Data posts for this device's OWN commits
+        // (every ordinary habit completion saves to the CloudKit-mirrored SwiftData store), not
+        // only for genuine cross-device imports. Re-reads habits/completions exactly like
+        // .reload, but must never reconcile the synced profile (selectedStarIndex, etc.) from
+        // it: doing so unconditionally on every routine completion could briefly reapply a
+        // profile value that hadn't finished round-tripping through CloudKit yet, visibly
+        // flipping Home's constellation card to a different/blank one mid-session (2027-01-02
+        // fix, traced from a physical-device recording). Genuine profile reconciliation still
+        // happens via .reload (checkForNewDay — app foreground/new day) and the dedicated
+        // restoration/sign-in paths (settleRestoration, openPersonalStore), all unchanged.
+        static let localChange = CloudArrival(rawValue: 8)
     }
 
     // Every way iCloud data reaches the app goes through here.
@@ -364,6 +420,7 @@ final class HabitStore {
 
     private func applyCloudData(_ arrival: CloudArrival) {
         if arrival.contains(.reload) { reloadFromStore() }
+        if arrival.contains(.localChange) { reloadFromStore(reconcilingProfile: false) }
         if arrival.contains(.downloadFinished), restoration.holdsProfileWrites { settleRestoration(.downloadFinished) }
         // Re-read first (an arrived profile is reconciled), then the note may go.
         if arrival.contains(.imported) { sync?.expireProvisionalIfAlone() }
@@ -407,7 +464,10 @@ final class HabitStore {
 
     // Reads the merged data from the store (each completion counts once) and recomputes
     // points, stars and streaks from it.
-    func reloadFromStore() {
+    // `reconcilingProfile`: false for a routine local-change reload (.localChange above) — see
+    // that case's own comment. Habit/completion reload behavior below is identical either way;
+    // only the profile-reconciliation step (and the restoration check tied to it) is skipped.
+    func reloadFromStore(reconcilingProfile: Bool = true) {
         guard canPersist, let store = sync else { return }
         store.refresh()
         let loaded = store.load(keepingLocalFieldsFrom: habits)
@@ -415,9 +475,11 @@ final class HabitStore {
         if loaded.log != log { log = loaded.log }
         let merged = loaded.habits + demo
         if merged != habits { habits = merged }
-        store.applyProfile(to: defaults)
-        // The account's profile has arrived from iCloud: restoring is done.
-        if restoration.holdsProfileWrites, store.hasSyncedProfile { settleRestoration(.profileArrived) }
+        if reconcilingProfile {
+            store.applyProfile(to: defaults)
+            // The account's profile has arrived from iCloud: restoring is done.
+            if restoration.holdsProfileWrites, store.hasSyncedProfile { settleRestoration(.profileArrived) }
+        }
         // Taps from several devices reached today's goal together: today counts as done (once).
         for index in habits.indices
         where habits[index].todayCount > 0 && habits[index].isDoneToday && !isCompleted(habits[index], on: .now) {
@@ -427,7 +489,7 @@ final class HabitStore {
     }
 
     // Loads the data of the account that just signed in (or clears it on sign-out).
-    func activate(account newAccountID: String?) {
+    func activate(account newAccountID: String?, prefetch: PersonalStore.PersonalStorePrefetch? = nil) {
         guard newAccountID != accountID else { return }
 
         // Reminders belong to the previous account; don't show its habit names to the next one.
@@ -456,9 +518,42 @@ final class HabitStore {
         defaults = Self.accountDefaults(for: newAccountID)
         habits = loadHabits()
         log = loadLog()
-        openPersonalStore(for: newAccountID)
+        openPersonalStore(for: newAccountID, prefetch: prefetch)
         canPersist = true
         checkForNewDay()
+    }
+
+    // Cold-launch entry point (2026-12-29): same end result as `activate(owner:adoptingFrom:)`,
+    // but for the common case — an ordinary relaunch of an account whose SwiftData store is
+    // already set up, nothing to adopt from a previous account — the data that actually scales
+    // with how much history the account has (habits, completions, today's taps, forgiven days)
+    // is read on a background actor first, so that run of SwiftData fetches doesn't block the
+    // main actor during the launch intro's melt/dissolve window. Falls back to the ordinary,
+    // fully-synchronous `activate(owner:adoptingFrom:)` for everything else — adopting a previous
+    // account, no container, or not yet migrated — so first-ever sign-in and every less-common
+    // path behave exactly as before; only an already-migrated account's OWN relaunch changes.
+    @MainActor
+    func activateColdLaunch(owner: String, adoptingFrom previous: String?) async {
+        guard previous == nil else {
+            activate(owner: owner, adoptingFrom: previous)
+            return
+        }
+        // `PersonalStore.container` is a lazy, exactly-once static: if WahjApp's prewarm task
+        // hasn't finished building it yet, touching it directly here (on the main actor) would
+        // still block the main actor on that same first-touch CloudKit setup cost — the exact
+        // stall this whole cold-launch path exists to avoid. Touching it from a detached task
+        // first means whichever thread (this one or prewarm's) actually pays that cost, it's
+        // never the main actor, so the launch intro's TimelineView keeps rendering frames.
+        guard let container = await Task.detached(priority: .userInitiated, operation: {
+            PersonalStore.container
+        }).value, PersonalStore(owner: owner, container: container).isMigrated else {
+            activate(owner: owner, adoptingFrom: previous)
+            return
+        }
+        let today = DayKey.key(for: .now)
+        let reader = PersonalStore.BackgroundReader(modelContainer: container)
+        let prefetch = await reader.prefetch(owner: owner, today: today)
+        activate(account: owner, prefetch: prefetch)
     }
 
     // Adds habits from data saved on this device before accounts were separated.
@@ -520,6 +615,21 @@ final class HabitStore {
         timeline(for: habit).isDue(date, key: DayKey.key(for: date))
     }
 
+    // Which habits (by id, every habit including demo ones — callers filter those out themselves,
+    // same as isDue above) are due on each of the given dates. One Timeline per habit, built once
+    // and reused across every date, instead of asking isDue to rebuild one per (date, habit) pair.
+    // 2026-12-30: Home's day strip (Lujain/lujainbgview.swift's `days`) was the dominant source of
+    // this — up to ~30 days x every habit, read twice per draw.
+    func dueHabitIDs(for dates: [Date]) -> [Date: Set<UUID>] {
+        let calendar = DayKey.calendar()
+        let timelines = habits.map { (id: $0.id, line: timeline(for: $0)) }
+        return Dictionary(uniqueKeysWithValues: dates.map { date in
+            let key = DayKey.key(for: date, calendar: calendar)
+            let due = Set(timelines.filter { $0.line.isDue(date, key: key) }.map(\.id))
+            return (date, due)
+        })
+    }
+
     // Only today's completions can be changed for now; past days are read-only
     // and future days can't be completed.
     func canEditCompletion(on date: Date) -> Bool {
@@ -539,13 +649,26 @@ final class HabitStore {
     }
 
     // Everything derived from the log: journey days, streaks, points, unlocked constellations.
-    private func recompute() {
+    // Returns the Timeline built for each habit (keyed by id) along the way, so a caller that needs
+    // to look at missed days right after (checkForNewDay/continueAfterMiss/restoreStreak, each
+    // immediately followed by showNextMissed()) can reuse them instead of HabitProgress re-scanning
+    // the whole completion log per habit a second and third time for data that hasn't changed since.
+    // Every other caller of recompute() just ignores the return value, unchanged.
+    @discardableResult
+    private func recompute() -> [UUID: HabitProgress.Timeline] {
         let calendar = DayKey.calendar()
         today = Calendar.current.startOfDay(for: .now)
 
+        // Built once from the current habits/log, before any mutation below — the fields a Timeline
+        // actually reads (id, days, createdAt, durationDays, journeyStartDate, baselineCompletedDays,
+        // isDemoData) are never touched by this function's own mutations (completedDays, streakCount,
+        // lastCompletedDate only), so this is exactly the same Timeline each consumer below would
+        // have built independently.
+        let timelines = Dictionary(habits.map { ($0.id, timeline(for: $0)) }, uniquingKeysWith: { a, _ in a })
+
         var updated = habits
         for index in updated.indices {
-            let line = timeline(for: updated[index])
+            guard let line = timelines[updated[index].id] else { continue }
             updated[index].completedDays = min(line.journeyCompletions(), updated[index].durationDays)
             updated[index].streakCount = HabitProgress.streak(timelines: [line], today: .now, calendar: calendar)
             if let lastKey = line.completedKeys.last,
@@ -557,23 +680,78 @@ final class HabitStore {
         }
         if updated != habits { habits = updated }
 
-        constellations = HabitProgress.constellations(from: log.records, includeDemo: includeDemo)
-        appStreak = HabitProgress.appStreak(habits: habits, log: log, today: .now,
-                                            calendar: calendar, includeDemo: includeDemo)
-        bestAppStreak = max(appStreak, HabitProgress.bestAppStreak(habits: habits, log: log, today: .now,
-                                                                   calendar: calendar, includeDemo: includeDemo))
+        // Progressive points (2026-12-29): a habit with dailyGoal > 1 that isn't done yet today
+        // still earns toward its 5, same star-routing rules as a finished day — never a shared
+        // habit's own personal points (those belong only to the journey's shared star), never
+        // demo data, and never a habit that's already finished today (that's the flat-5 record
+        // path above; counting both would double-award the same day).
+        let inProgress = habits.compactMap { habit -> HabitProgress.ProgressiveBonus? in
+            guard includeDemo || !habit.isDemoData, habit.sharedJourneyID == nil, !habit.isDoneToday,
+                  habit.todayCount > 0 else { return nil }
+            let bonus = HabitProgress.progressiveBonus(todayCount: habit.todayCount, dailyGoal: habit.dailyGoal)
+            guard bonus > 0 else { return nil }
+            let selected = defaults.object(forKey: "selectedStarIndex") as? Int
+            let index = Self.completionConstellation(selected: selected, habitConstellation: habit.constellationIndex)
+            return HabitProgress.ProgressiveBonus(constellationIndex: index, points: bonus)
+        }
+        constellations = HabitProgress.constellations(from: log.records, includeDemo: includeDemo, inProgress: inProgress)
+        // Same habits appStreak/bestAppStreak would themselves re-filter from scratch, but reusing
+        // the Timelines already built above instead of asking HabitProgress to build its own second
+        // (appStreak) and third (bestAppStreak) independent set from the log.
+        let streakTimelines = habits.filter { includeDemo || !$0.isDemoData }.compactMap { timelines[$0.id] }
+        appStreak = HabitProgress.appStreak(timelines: streakTimelines, today: .now, calendar: calendar)
+        bestAppStreak = max(appStreak, HabitProgress.bestAppStreak(timelines: streakTimelines, today: .now, calendar: calendar))
         refreshNotifications()
-        writeWidgetSnapshot()
+        writeWidgetSnapshot(timelines: timelines)
+        writeLaunchIntroSnapshot()
+        return timelines
+    }
+
+    // The launch intro's only data source (Lamis/LaunchIntro.swift): a tiny snapshot of which
+    // constellation and how many points, saved whenever progress actually changes, the same
+    // guard and index calculation as the widget's own snapshot just above. Never written for
+    // demo/preview data or before a real account's habits are loaded; cleared on sign-out
+    // (activate(account: nil)) so a signed-out launch never shows a previous account's stars.
+    private func writeLaunchIntroSnapshot() {
+        guard canPersist, !includeDemo, let accountID, defaults.bool(forKey: "hasCompletedOnboarding") else {
+            if !canPersist { LaunchIntroSnapshot.clear() }
+            return
+        }
+        let index = min(max(defaults.integer(forKey: "selectedStarIndex"), 0), HabitProgress.constellationCount - 1)
+        LaunchIntroSnapshot(owner: accountID, constellationIndex: index, points: constellationPoints(index),
+                           hasHabits: Self.hasRealHabits(in: habits)).save()
+    }
+
+    // Same rule Home itself uses (Lujain/lujainbgview.swift's `hasRealHabits`) — whether the card
+    // exists at all is about habits existing, never about points (2026-12-30 evaluation: a habit
+    // with 0 points still gets Home's card and capsule). Not `private` so
+    // WahjTests/LaunchIntroTests.swift can verify this exact rule directly, without needing a
+    // full HabitStore/PersonalStore pipeline just to exercise one boolean formula.
+    static func hasRealHabits(in habits: [Habit]) -> Bool {
+        !habits.filter { !$0.isDemoData }.isEmpty
     }
 
     // The one WahjWidget prototype's only data source (Shared/WidgetSnapshot.swift): a small,
     // coarse snapshot in the App Group container, refreshed whenever progress actually changes.
     // Same guard as notifications — never for demo/preview data, never before a real account's
     // habits are loaded.
-    private func writeWidgetSnapshot() {
-        guard canPersist, !includeDemo else { return }
+    // `timelines`: see recompute()'s own return value above — when this is called right after it,
+    // weekCompletionRatios() below reuses those instead of HabitProgress re-scanning the log once
+    // per (day, habit) pair. Missing entries (the default, empty dictionary) fall back to building
+    // fresh, exactly as before.
+    private func writeWidgetSnapshot(timelines: [UUID: HabitProgress.Timeline] = [:]) {
+        guard canPersist, !includeDemo else {
+            // Sign-out: never leave the previous account's progress sitting in the widget.
+            if !canPersist {
+                WahjWidgetSnapshot.clear()
+                // Both widget kinds read the same snapshot file (WahjWidget.swift, WahjStreakWidget.swift).
+                Task { @MainActor in WidgetCenter.shared.reloadAllTimelines() }
+            }
+            return
+        }
         let index = min(max(defaults.integer(forKey: "selectedStarIndex"), 0), HabitProgress.constellationCount - 1)
         let due = habits.filter { $0.isScheduledToday && !$0.isFinished }
+        let todayWeekday = Calendar.current.component(.weekday, from: .now)  // 1 = Sunday
         WahjWidgetSnapshot(
             hasHabits: !habits.isEmpty,
             habitsDueToday: due.count,
@@ -582,25 +760,72 @@ final class HabitStore {
             constellationName: StarProgress.names[index],
             constellationIndex: index,
             constellationPoints: constellationPoints(index),
-            weekRatios: weekCompletionRatios(),
+            weekRatios: weekCompletionRatios(timelines: timelines),
+            weekDayStates: weekDayStates(timelines: timelines),
+            todayWeekdayIndex: todayWeekday - 1,
+            saverAvailable: canUseSaver,
             isArabic: appUsesArabic,
             isMale: UserGender.current.map { $0 == .male },
             generatedAt: .now
         ).save()
-        WidgetCenter.shared.reloadTimelines(ofKind: "WahjWidget")
+        // The snapshot file above is written synchronously (cheap, and must be current before any
+        // reload); telling WidgetKit to actually reload is a system IPC call with its own
+        // uncontrolled latency, deferred a tick so a habit-completion tap never waits on it.
+        // reloadAllTimelines() (not reloadTimelines(ofKind:)): both WahjWidget.swift's Today widget
+        // and WahjStreakWidget.swift's Streak widget (including Najima's live today-progress
+        // expression) read this same snapshot and both need to redraw, not just the first one
+        // (2027-01-01 fix — only "WahjWidget" was being told to reload; the Streak widget kind,
+        // "WahjStreakWidget", was only ever refreshed by iOS's own background budget, not on taps).
+        Task { @MainActor in
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // The last 7 days (oldest first, today last), each the fraction of that day's due habits that
     // were completed — nil when nothing was due that day, so a rest day never reads as "missed".
     // Same due/finished rules as `writeWidgetSnapshot`'s own today-only filter, just per past day.
-    private func weekCompletionRatios() -> [Double?] {
+    // 2026-12-30: one Timeline per habit, reused across all 7 days (from `timelines` when supplied,
+    // else built fresh here) instead of `isDue` rebuilding one per (day, habit) pair — this ran
+    // twice per launch (reloadFromStore()'s recompute() and checkForNewDay()'s own), 7x88 each time.
+    private func weekCompletionRatios(timelines: [UUID: HabitProgress.Timeline] = [:]) -> [Double?] {
         let calendar = Calendar.current
         return (0..<7).reversed().map { offset -> Double? in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: .now) else { return nil }
-            let due = habits.filter { isDue($0, on: day) && !$0.isFinished }
+            let key = DayKey.key(for: day)
+            let due = habits.filter { (timelines[$0.id] ?? timeline(for: $0)).isDue(day, key: key) && !$0.isFinished }
             guard !due.isEmpty else { return nil }
             let done = due.filter { isCompleted($0, on: day) }.count
             return Double(done) / Double(due.count)
+        }
+    }
+
+    // The Streak widget's own week (Dec 28 handoff, section 5): Sunday through Saturday, always —
+    // a different convention from the rest of the app's Saturday-first week (Home's day strip,
+    // `DayKey.weekdayIndex`). A richer per-day state than `weekCompletionRatios` above, which only
+    // tells "what fraction of that day got done" and can't tell a missed day from one the monthly
+    // saver forgave, or a future day from a plain rest day.
+    private func weekDayStates(timelines: [UUID: HabitProgress.Timeline] = [:]) -> [WidgetDayState] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let todayWeekday = calendar.component(.weekday, from: today)  // 1 = Sunday ... 7 = Saturday
+        guard let sunday = calendar.date(byAdding: .day, value: -(todayWeekday - 1), to: today) else {
+            return Array(repeating: .rest, count: 7)
+        }
+        return (0..<7).map { offset -> WidgetDayState in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: sunday) else { return .rest }
+            let key = DayKey.key(for: day)
+            let due = habits.filter { (timelines[$0.id] ?? timeline(for: $0)).isDue(day, key: key) && !$0.isFinished }
+            guard !due.isEmpty else { return .rest }
+            if day > today { return .future }
+
+            let isToday = calendar.isDate(day, inSameDayAs: today)
+            let doneCount = due.filter { isCompleted($0, on: day) }.count
+            if isToday { return doneCount >= due.count ? .todayDone : .todayOpen }
+
+            if doneCount >= due.count { return .done }
+            let forgiven = due.filter { (timelines[$0.id] ?? timeline(for: $0)).isForgiven(key) }
+            if !forgiven.isEmpty && doneCount + forgiven.count >= due.count { return .saved }
+            return doneCount > 0 ? .partlyDone : .missed
         }
     }
 
@@ -761,6 +986,11 @@ final class HabitStore {
         sync?.recordTap(habitID: habits[index].id, amount: 1)
         if habits[index].isDoneToday {
             completeToday(at: index)
+        } else {
+            // Not finished yet: completeToday's own recompute() doesn't run, but a tap toward a
+            // dailyGoal > 1 habit can still move its progressive bonus (HabitProgress.
+            // progressiveBonus), which only recompute() refreshes.
+            recompute()
         }
     }
 
@@ -769,11 +999,17 @@ final class HabitStore {
         guard let index = habits.firstIndex(where: { $0.id == habit.id }),
               habits[index].todayCount > 0 else { return }
 
-        if habits[index].isDoneToday {
+        let wasDone = habits[index].isDoneToday
+        if wasDone {
             uncompleteToday(at: index)
         }
         habits[index].todayCount -= 1
         sync?.undoTaps(habitID: habits[index].id, all: false)
+        // uncompleteToday's own recompute() ran above with the still-old todayCount (correct: it
+        // only needed to see the completion record disappear); this one picks up the progressive
+        // bonus at the new, lower todayCount. Harmless to also run it for the wasDone case —
+        // recompute() is idempotent — but only strictly needed when uncompleteToday didn't run.
+        recompute()
     }
 
     // The main tap target (the ring/checkbox wherever a habit is shown): one real completion
@@ -783,10 +1019,18 @@ final class HabitStore {
     // one-tap-undo behavior, because one tap always equals the whole goal.
     func toggleDone(_ habit: Habit) {
         guard let current = habits.first(where: { $0.id == habit.id }) else { return }
-        if current.isDoneToday {
-            undoOnce(current)
-        } else {
-            logOnce(current)
+        // One tap, one save: logOnce/undoOnce (and completeToday/uncompleteToday within them)
+        // each touch `habits` more than once — batched so the checkbox animation isn't waiting
+        // on several redundant SwiftData commits in a row for what is still a single user action.
+        // persisting: false — see batchingSaves's own comment: none of this ever needs the
+        // habits-array save at all; the completion log save (saveLog(), inside logOnce/undoOnce)
+        // is the one write a completion tap actually needs.
+        batchingSaves(persisting: false) {
+            if current.isDoneToday {
+                undoOnce(current)
+            } else {
+                logOnce(current)
+            }
         }
     }
 
@@ -817,9 +1061,9 @@ final class HabitStore {
         // the app comes back to the front.
         receiveCloudData(.reload)
         resetCountsIfNewDay()
-        recompute()
+        let timelines = recompute()
         skippedMissedIDs = []
-        showNextMissed()
+        showNextMissed(timelines: timelines)
     }
 
     // Today's counters start from zero each new day.
@@ -835,8 +1079,12 @@ final class HabitStore {
     // Shows the next missed habit (if any) that the user hasn't closed with X button.
     // While the monthly chance is available, a habit that missed the day it restores
     // (saverDate) comes first, so the page's restore button always helps the habit shown.
-    func showNextMissed() {
-        let waiting = habits.filter { hasMissedDay($0) && !skippedMissedIDs.contains($0.id) }
+    // `timelines`: Timelines a caller already built for the same habits/log (recompute()'s own
+    // return value, when this is called right after it — see checkForNewDay/continueAfterMiss/
+    // restoreStreak) so the per-habit scans below don't rebuild them a second/third time. Missing
+    // entries (the default, empty dictionary) just fall back to building fresh, exactly as before.
+    func showNextMissed(timelines: [UUID: HabitProgress.Timeline] = [:]) {
+        let waiting = habits.filter { hasMissedDay($0, timelines: timelines) && !skippedMissedIDs.contains($0.id) }
         guard !waiting.isEmpty else {
             if missedSummary != nil { missedSummary = nil }
             return
@@ -844,8 +1092,8 @@ final class HabitStore {
         // Habits that missed the day the restore brings back come first.
         var ordered = waiting
         if canUseSaver, let day = saverDate {
-            ordered = waiting.filter { missedDays(of: $0).contains(day) }
-                + waiting.filter { !missedDays(of: $0).contains(day) }
+            ordered = waiting.filter { missedDays(of: $0, timelines: timelines).contains(day) }
+                + waiting.filter { !missedDays(of: $0, timelines: timelines).contains(day) }
         }
         let summary = MissedSummary(habits: ordered)
         if missedSummary != summary { missedSummary = summary }
@@ -862,13 +1110,15 @@ final class HabitStore {
     }
 
     // A habit is missed if one of its chosen days passed (before today) without being completed.
-    private func hasMissedDay(_ habit: Habit) -> Bool {
-        !missedDays(of: habit).isEmpty
+    // `timelines`: see showNextMissed(timelines:) above — reused when the caller already has one
+    // for this habit from a recompute() just before it, built fresh (the original behavior) otherwise.
+    private func hasMissedDay(_ habit: Habit, timelines: [UUID: HabitProgress.Timeline] = [:]) -> Bool {
+        !missedDays(of: habit, timelines: timelines).isEmpty
     }
 
     // The habit's chosen days that passed (before today, after it was last handled) without
     // being completed or restored with the monthly saver.
-    private func missedDays(of habit: Habit) -> [Date] {
+    private func missedDays(of habit: Habit, timelines: [UUID: HabitProgress.Timeline] = [:]) -> [Date] {
         guard !habit.isFinished else { return [] }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
@@ -879,7 +1129,7 @@ final class HabitStore {
         guard var day = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: lastHandled)) else {
             return []
         }
-        let line = timeline(for: habit)
+        let line = timelines[habit.id] ?? timeline(for: habit)
         var missed: [Date] = []
         while day < today {
             let key = DayKey.key(for: day)
@@ -894,26 +1144,47 @@ final class HabitStore {
 
     // The calendar day the monthly saver restores: the most recent missed day of any habit.
     var saverDate: Date? {
-        habits.flatMap(missedDays(of:)).max()
+        habits.flatMap { missedDays(of: $0) }.max()
     }
 
-    // The streak saver can be used once per calendar month.
+    // The streak saver's free monthly allowance (Pro raises this later; this store doesn't know
+    // about Pro yet, so it's a plain constant here, not read from anywhere else).
+    static let monthlySaverLimit = 2
+
+    // This device's own uses this calendar month (never iCloud) — filtered live from the
+    // recorded dates, so month rollover needs no active reset.
+    private var localSaverUsesThisMonth: Int {
+        let uses = (defaults.array(forKey: saverUsesKey) as? [Date]) ?? []
+        return uses.filter { Calendar.current.isDate($0, equalTo: .now, toGranularity: .month) }.count
+    }
+
+    // The streak saver can be used up to monthlySaverLimit times per calendar month. Checked
+    // against the synced count first (every one of the account's devices agrees on that), and
+    // against this device's own local count too — the same belt-and-suspenders this always did,
+    // now counting instead of just checking "used at all".
     var canUseSaver: Bool {
-        // Already used this month on any of the account's devices.
-        if sync?.saverUsed(in: .now) == true { return false }
-        guard let last = defaults.object(forKey: saverKey) as? Date else { return true }
-        return !Calendar.current.isDate(last, equalTo: .now, toGranularity: .month)
+        if let sync, sync.saverUses(in: .now) >= Self.monthlySaverLimit { return false }
+        return localSaverUsesThisMonth < Self.monthlySaverLimit
+    }
+
+    // Records one use: today's date, both in the running tally this device checks and in the
+    // single "last used" marker older code/tests still read.
+    private func recordLocalSaverUse() {
+        defaults.set(Date.now, forKey: saverKey)
+        var uses = (defaults.array(forKey: saverUsesKey) as? [Date]) ?? []
+        uses.append(Date.now)
+        defaults.set(uses, forKey: saverUsesKey)
     }
 
     // "Use this month's chance": keep the progress and forgive the missed day.
     // Restores one missed calendar day (saverDate) for every habit that was due and not done
     // on it, so that day keeps the streak. Other missed days, completions and points are
     // unchanged. A habit whose only miss was that day stops asking; others still ask about
-    // their other missed days. Once per calendar month.
+    // their other missed days. Up to monthlySaverLimit times per calendar month.
     func useSaver(_ habit: Habit) {
         guard canUseSaver, let day = saverDate else { return }
-        if canPersist { defaults.set(Date.now, forKey: saverKey) }
-        sync?.recordSaverUse()
+        if canPersist { recordLocalSaverUse() }
+        sync?.recordSaverUse(limit: Self.monthlySaverLimit)
         restoreDay(day)
         recompute()
     }
@@ -952,9 +1223,12 @@ final class HabitStore {
     // progress; the missed day stays restorable from Home while this month's chance is unused.
     func continueAfterMiss() {
         if let day = saverDate, canPersist { defaults.set(DayKey.key(for: day), forKey: restorableDayKey) }
-        for habit in habits where hasMissedDay(habit) { resolveMissed(habit, resetProgress: false) }
+        // Each resolveMissed(...) ends with its own recompute(); only the last one reflects every
+        // habit this loop touched, so that's the one worth reusing below.
+        var timelines: [UUID: HabitProgress.Timeline] = [:]
+        for habit in habits where hasMissedDay(habit) { timelines = resolveMissed(habit, resetProgress: false) }
         isStreakCardRequested = false
-        showNextMissed()
+        showNextMissed(timelines: timelines)
     }
 
     // "Restore your streak" (after the person confirms): this month's chance restores the missed
@@ -962,14 +1236,14 @@ final class HabitStore {
     // handled, so the card doesn't come back for older days.
     func restoreStreak() {
         guard canUseSaver, let day = streakRestoreDay else { return }
-        if canPersist { defaults.set(Date.now, forKey: saverKey) }
-        sync?.recordSaverUse()
+        if canPersist { recordLocalSaverUse() }
+        sync?.recordSaverUse(limit: Self.monthlySaverLimit)
         restoreDay(day)
         defaults.removeObject(forKey: restorableDayKey)
         for habit in habits where hasMissedDay(habit) { resolveMissed(habit, resetProgress: false) }
         isStreakCardRequested = false
-        recompute()
-        showNextMissed()
+        let timelines = recompute()
+        showNextMissed(timelines: timelines)
     }
 
     private func restoreDay(_ day: Date) {
@@ -988,8 +1262,9 @@ final class HabitStore {
         resolveMissed(habit, resetProgress: true)
     }
 
-    private func resolveMissed(_ habit: Habit, resetProgress: Bool) {
-        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+    @discardableResult
+    private func resolveMissed(_ habit: Habit, resetProgress: Bool) -> [UUID: HabitProgress.Timeline] {
+        guard let index = habits.firstIndex(where: { $0.id == habit.id }) else { return [:] }
         // Mark everything up to yesterday as handled.
         habits[index].lastResolvedDate = Calendar.current.date(byAdding: .day, value: -1, to: .now)
         if resetProgress {
@@ -997,7 +1272,7 @@ final class HabitStore {
             habits[index].journeyStartDate = Calendar.current.startOfDay(for: .now)
             habits[index].baselineCompletedDays = 0
         }
-        recompute()
+        return recompute()
         // The next missed habit (if any) is shown after this page closes; see RootView.
     }
 
